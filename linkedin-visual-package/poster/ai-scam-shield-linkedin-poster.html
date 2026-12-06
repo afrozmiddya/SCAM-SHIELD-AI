@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1584, initial-scale=1.0" />
+  <title>AI Scam Shield — LinkedIn Promotional Poster (1584×891)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 1584px;
+      height: 891px;
+      overflow: hidden;
+      background: #040916;
+      font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f8fafc;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .poster {
+      position: relative;
+      width: 1584px;
+      height: 891px;
+      background:
+        radial-gradient(ellipse 900px 620px at 18% 22%, rgba(37, 99, 235, 0.22) 0%, transparent 65%),
+        radial-gradient(ellipse 850px 650px at 82% 52%, rgba(6, 182, 212, 0.16) 0%, transparent 65%),
+        linear-gradient(135deg, #040916 0%, #071229 48%, #050d20 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 36px 52px 30px 52px;
+      overflow: hidden;
+    }
+
+    /* Subtle tech grid */
+    .bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse 95% 90% at 50% 50%, black 40%, transparent 100%);
+      pointer-events: none;
+    }
+
+    /* Circuit SVG overlay */
+    .bg-circuit {
+      position: absolute;
+      inset: 0;
+      width: 1584px;
+      height: 891px;
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    /* Top Header */
+    .header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.25), rgba(6, 182, 212, 0.18));
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 24px rgba(6, 182, 212, 0.22);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #f8fafc;
+    }
+
+    .brand-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #22d3ee;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(10, 22, 46, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #bae6fd;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22d3ee;
+      box-shadow: 0 0 10px #22d3ee;
+    }
+
+    /* Main Content */
+    .main {
+      position: relative;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: 600px 1fr;
+      gap: 44px;
+      align-items: center;
+      flex: 1;
+      margin: 12px 0 16px 0;
+    }
+
+    /* Left Column */
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .tagline-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      width: fit-content;
+      padding: 7px 14px;
+      border-radius: 6px;
+      background: rgba(6, 182, 212, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: #22d3ee;
+    }
+
+    .hero-title {
+      font-size: 62px;
+      font-weight: 800;
+      line-height: 1.03;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+    }
+
+    .hero-title .accent {
+      background: linear-gradient(90deg, #38bdf8 0%, #22d3ee 55%, #60a5fa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-subtitle {
+      font-size: 20px;
+      line-height: 1.48;
+      color: #cbd5e1;
+      font-weight: 400;
+      max-width: 575px;
+    }
+
+    .hero-subtitle strong {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    /* Capabilities Grid */
+    .capabilities {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    .cap-card {
+      background: linear-gradient(160deg, rgba(15, 29, 58, 0.85) 0%, rgba(9, 18, 38, 0.92) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    }
+
+    .cap-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cap-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .cap-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #f1f5f9;
+      letter-spacing: -0.01em;
+    }
+
+    .cap-desc {
+      font-size: 12.5px;
+      line-height: 1.42;
+      color: #94a3b8;
+    }
+
+    /* Right Column — Real UI Showcase */
+    .right-col {
+      position: relative;
+      height: 620px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .showcase-glow {
+      position: absolute;
+      width: 680px;
+      height: 460px;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.32) 0%, rgba(6, 182, 212, 0.16) 45%, transparent 72%);
+      filter: blur(36px);
+      z-index: 1;
+    }
+
+    .browser-frame {
+      position: absolute;
+      background: #070e1d;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      box-shadow:
+        0 28px 64px rgba(2, 6, 23, 0.85),
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+    }
+
+    .browser-chrome {
+      height: 28px;
+      background: #0c172e;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .dot.r { background: #ef4444; opacity: 0.85; }
+    .dot.y { background: #f59e0b; opacity: 0.85; }
+    .dot.g { background: #10b981; opacity: 0.85; }
+
+    .chrome-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: #7dd3fc;
+      letter-spacing: 0.04em;
+    }
+
+    .chrome-spacer {
+      width: 36px;
+    }
+
+    /* Back-top-right Landing Preview */
+    .frame-landing {
+      width: 500px;
+      height: 315px;
+      top: 12px;
+      right: 0;
+      z-index: 2;
+      opacity: 0.92;
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+
+    /* Primary Hero Analysis Frame */
+    .frame-main {
+      width: 660px;
+      height: 418px;
+      top: 74px;
+      left: 0;
+      z-index: 4;
+      border-color: rgba(34, 211, 238, 0.48);
+      box-shadow:
+        0 32px 72px rgba(2, 6, 23, 0.92),
+        0 0 36px rgba(6, 182, 212, 0.16);
+    }
+
+    /* Front-bottom-right AI Assistant Frame */
+    .frame-assistant {
+      width: 495px;
+      height: 282px;
+      bottom: 8px;
+      right: 4px;
+      z-index: 6;
+      border-color: rgba(34, 211, 238, 0.55);
+      box-shadow:
+        0 26px 58px rgba(2, 6, 23, 0.95),
+        0 0 28px rgba(37, 99, 235, 0.22);
+    }
+
+    .frame-img {
+      width: 100%;
+      height: calc(100% - 28px);
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+
+    .frame-assistant .frame-img {
+      object-position: center 22%;
+    }
+
+    .frame-main .frame-img {
+      object-position: center 24%;
+    }
+
+    .frame-tag {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      background: rgba(4, 9, 22, 0.88);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      color: #67e8f9;
+      letter-spacing: 0.06em;
+    }
+
+    /* Footer */
+    .footer {
+      position: relative;
+      z-index: 10;
+      border-top: 1px solid rgba(56, 189, 248, 0.2);
+      padding-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .footer-event {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .event-badge {
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.25), rgba(6, 182, 212, 0.2));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #e0f2fe;
+    }
+
+    .event-partner {
+      font-size: 14px;
+      font-weight: 600;
+      color: #cbd5e1;
+      letter-spacing: 0.01em;
+    }
+
+    .footer-meta {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+    }
+
+    .meta-label {
+      color: #64748b;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+
+    .meta-value {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    .meta-url {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      color: #22d3ee;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="poster">
+    <div class="bg-grid"></div>
+
+    <!-- Subtle Futuristic Circuit Patterns -->
+    <svg class="bg-circuit" viewBox="0 0 1584 891" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top right circuit traces -->
+      <path d="M1180 0 V58 L1220 98 H1380 L1420 58 H1584" stroke="#22d3ee" stroke-width="1.2" stroke-opacity="0.45"/>
+      <path d="M1260 0 V38 L1292 70 H1480 L1520 110 H1584" stroke="#3b82f6" stroke-width="1" stroke-opacity="0.4"/>
+      <circle cx="1220" cy="98" r="3.5" fill="#22d3ee" fill-opacity="0.6"/>
+      <circle cx="1380" cy="98" r="3.5" fill="#22d3ee" fill-opacity="0.6"/>
+      <circle cx="1480" cy="70" r="3" fill="#3b82f6" fill-opacity="0.6"/>
+
+      <!-- Bottom left circuit traces -->
+      <path d="M0 760 H84 L124 800 V891" stroke="#3b82f6" stroke-width="1.2" stroke-opacity="0.4"/>
+      <path d="M0 805 H56 L92 841 H240 L270 871 V891" stroke="#22d3ee" stroke-width="1" stroke-opacity="0.35"/>
+      <circle cx="84" cy="760" r="3.5" fill="#3b82f6" fill-opacity="0.6"/>
+      <circle cx="240" cy="841" r="3" fill="#22d3ee" fill-opacity="0.6"/>
+    </svg>
+
+    <!-- Header -->
+    <header class="header">
+      <div class="brand-lockup">
+        <div class="brand-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.8V11.6C4.5 16.5 7.7 20.9 12 22.2C16.3 20.9 19.5 16.5 19.5 11.6V5.8L12 2.5Z" stroke="#22d3ee" stroke-width="1.8" fill="rgba(34,211,238,0.12)"/>
+            <path d="M9.2 12.1L11.2 14.1L15.2 9.8" stroke="#f8fafc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">AI SCAM SHIELD</span>
+          <span class="brand-sub">THREAT INVESTIGATION PLATFORM</span>
+        </div>
+      </div>
+
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>DEPLOYED PRODUCTION APP • ZERO-SSRF ENGINE</span>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Content -->
+    <main class="main">
+      <!-- Left: Brand, Headline & Real Capabilities -->
+      <section class="left-col">
+        <div class="tagline-badge">DETECT • EXPLAIN • PREVENT DIGITAL SCAMS</div>
+
+        <h1 class="hero-title">
+          AI SCAM <span class="accent">SHIELD</span>
+        </h1>
+
+        <p class="hero-subtitle">
+          <strong>AI-powered digital safety.</strong> Pair deterministic static security heuristics with Gemini AI reasoning to inspect suspicious URLs, messages, and emails—separating observed evidence from inferred risk.
+        </p>
+
+        <div class="capabilities">
+          <div class="cap-card">
+            <div class="cap-head">
+              <div class="cap-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <circle cx="11" cy="11" r="7" stroke="#22d3ee" stroke-width="2"/>
+                  <path d="M20 20L16.2 16.2" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <span class="cap-title">AI Scam Detection</span>
+            </div>
+            <p class="cap-desc">Inspects URLs, SMS/chat messages &amp; emails statically without visiting risky links.</p>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-head">
+              <div class="cap-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M4 19V13M10 19V7M16 19V11M22 19V5" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <span class="cap-title">Risk Analysis &amp; Explanation</span>
+            </div>
+            <p class="cap-desc">0–100 composite risk score, phrase highlighting &amp; manipulation tactics breakdown.</p>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-head">
+              <div class="cap-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M21 12C21 16.418 16.97 20 12 20C10.5 20 9.08 19.67 7.83 19.09L3 20.5L4.35 16.65C3.49 15.32 3 13.72 3 12C3 7.582 7.03 4 12 4C16.97 4 21 7.582 21 12Z" stroke="#22d3ee" stroke-width="1.9" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <span class="cap-title">AI-Powered Assistant</span>
+            </div>
+            <p class="cap-desc">Report-locked follow-up analyst for verification steps &amp; incident guidance.</p>
+          </div>
+
+          <div class="cap-card">
+            <div class="cap-head">
+              <div class="cap-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 3L5 6V11.5C5 16.2 8 20.1 12 21.5C16 20.1 19 16.2 19 11.5V6L12 3Z" stroke="#22d3ee" stroke-width="1.9"/>
+                  <path d="M9.5 12L11.3 13.8L14.8 10.2" stroke="#22d3ee" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <span class="cap-title">Actionable Safety Guidance</span>
+            </div>
+            <p class="cap-desc">Prioritized protection checklists, uncertainty disclosures &amp; scam playbooks.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Authentic Deployed App Screenshots Showcase -->
+      <section class="right-col">
+        <div class="showcase-glow"></div>
+
+        <!-- Secondary Top-Right: Landing Page -->
+        <div class="browser-frame frame-landing">
+          <div class="browser-chrome">
+            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+            <span class="chrome-label">scam-shield-ai-ruby-three.vercel.app</span>
+            <div class="chrome-spacer"></div>
+          </div>
+          <img class="frame-img" src="../screenshots/01-landing-page.png" alt="AI Scam Shield Landing Page" />
+        </div>
+
+        <!-- Primary Left-Center: Real Scam Detection & Risk Score -->
+        <div class="browser-frame frame-main">
+          <div class="browser-chrome">
+            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+            <span class="chrome-label">scam-shield-ai-ruby-three.vercel.app/analyze</span>
+            <div class="chrome-spacer"></div>
+          </div>
+          <img class="frame-img" src="../screenshots/03-scam-detection-risk-score.png" alt="Real Scam Detection and Risk Score Output" />
+          <div class="frame-tag">LIVE OUTPUT • RISK SCORE &amp; PHRASE HIGHLIGHTING</div>
+        </div>
+
+        <!-- Front Bottom-Right: AI Investigation Assistant -->
+        <div class="browser-frame frame-assistant">
+          <div class="browser-chrome">
+            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+            <span class="chrome-label">AI Investigation Assistant • Report Context Locked</span>
+            <div class="chrome-spacer"></div>
+          </div>
+          <img class="frame-img" src="../screenshots/05-ai-investigation-assistant.png" alt="AI Investigation Assistant Live Response" />
+          <div class="frame-tag">CONTEXT-GROUNDED AI ASSISTANT</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="footer-event">
+        <span class="event-badge">PROMPTWARS VIRTUAL</span>
+        <span class="event-partner">Google for Developers × Hack2Skill</span>
+      </div>
+
+      <div class="footer-meta">
+        <div class="meta-item">
+          <span class="meta-label">Creator</span>
+          <span class="meta-value">Afroz Middya</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Website</span>
+          <span class="meta-url">https://scam-shield-ai-ruby-three.vercel.app/</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

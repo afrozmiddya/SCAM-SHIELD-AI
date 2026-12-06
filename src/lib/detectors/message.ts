@@ -42,7 +42,7 @@ const MESSAGE_RULES: PatternRule[] = [
   },
   {
     id: "msg-cred-harvesting",
-    regex: /(?<!never\s)(?<!do not\s)(?<!don't\s)\b(share\s+(?:your\s+)?(?:otp|pin|cvv|password)|enter\s+(?:your\s+)?(?:otp|pin|cvv|password)|(?:12|24)[-\s]?word\s+(?:seed|recovery)\s+phrase|private\s+key|update\s+(?:your\s+)?(?:kyc|pan|aadhaar|ssn)|verify\s+(?:your\s+)?(?:kyc|identity|bank\s+account|card)|confirm\s+your\s+password|redeem\s+(?:your\s+)?(?:reward|credit\s+card)\s+points\s+(?:before|today|now))\b/gi,
+    regex: /(?<!never\s)(?<!do not\s)(?<!don't\s)\b(share\s+(?:your\s+)?(?:otp|pin|cvv|password)|enter\s+(?:your\s+)?(?:otp|pin|cvv|password)|confirm\s+your\s+card\s+cvv|(?:12|24)[-\s]?word\s+(?:seed|recovery)\s+phrase|private\s+key|update\s+(?:your\s+)?(?:kyc|pan|aadhaar|ssn)|verify\s+(?:your\s+)?(?:kyc|identity|bank\s+account|card)|confirm\s+your\s+password|redeem\s+(?:your\s+)?(?:reward|credit\s+card)\s+points\s+(?:before|today|now)|(?:6[-\s]?digit\s+(?:login\s+)?verification\s+code.{0,45}read\s+it\s+back)|reply\s+with\s+your\s+bank\s+routing\s+number)\b/gi,
     category: "Credential Harvesting",
     technique: "Sensitive Credential Solicitation",
     reason: "Requests secret authentication factors (OTP, PIN, CVV, password, KYC, or wallet seed phrase) or lures users into fake reward/KYC portals.",
@@ -52,12 +52,12 @@ const MESSAGE_RULES: PatternRule[] = [
   },
   {
     id: "msg-courier-customs",
-    regex: /\b(parcel\s+(?:held|seized|stopped)\s+(?:at|by)\s+customs|customs\s+(?:duty|clearance|fee)|illegal\s+items?\s+in\s+(?:your\s+)?parcel|narcotics\s+(?:department|bureau)|pay\s+(?:re-?delivery|customs)\s+fee)\b/gi,
+    regex: /\b(parcel\s+(?:held|seized|stopped)\s+(?:at|by)\s+customs|customs\s+(?:duty|clearance|fee)|illegal\s+items?\s+in\s+(?:your\s+)?parcel|narcotics\s+(?:department|bureau)|pay\s+(?:[^\n]{0,16}?)(?:re-?delivery|customs|clearance|warehouse\s+storage)\s+(?:fee|duty|charges?))\b/gi,
     category: "Courier / Customs Fraud",
     technique: "Fake Parcel / Customs Extortion",
     reason: "Fabricates a seized parcel or customs clearance fee to coerce urgent payment or personal ID disclosure.",
     severity: "high",
-    points: 24,
+    points: 26,
     vector: "fear",
   },
   {
@@ -102,7 +102,7 @@ const MESSAGE_RULES: PatternRule[] = [
   },
   {
     id: "msg-romance-advance-fee",
-    regex: /\b((?:stuck|stranded)\s+(?:at\s+)?(?:airport|customs|overseas).{0,45}(?:send\s+money|wire|gift\s+card|flight\s+ticket)|(?:offshore|oil\s+rig|military\s+deployment).{0,50}(?:customs\s+fee|package\s+of\s+(?:cash|gold)|wire\s+transfer)|my\s+love.{0,40}(?:urgent\s+medical|hospital\s+bill|send\s+(?:usdt|gift\s+card|money)))\b/gi,
+    regex: /\b((?:stuck|stranded)\s+(?:at\s+)?(?:airport|customs|overseas).{0,45}(?:send\s+money|wire|gift\s+card|flight\s+ticket)|(?:offshore|oil\s+rig|military\s+deployment).{0,50}(?:customs\s+fee|package\s+of\s+(?:cash|gold)|wire\s+transfer)|my\s+love.{0,40}(?:urgent\s+medical|hospital\s+bill|send\s+(?:usdt|gift\s+card|money))|private\s+usdt\s+trading\s+app|visa\s+processing\s+fee\s+via\s+(?:bitcoin|btc|usdt|crypto))\b/gi,
     category: "Romance / Emergency Financial Lure",
     technique: "Romance Trust & Emergency Money Pretext",
     reason: "Combines emotional intimacy or stranded-traveler stories with urgent requests for untraceable money, crypto, or gift cards.",
@@ -122,12 +122,12 @@ const MESSAGE_RULES: PatternRule[] = [
   },
   {
     id: "msg-job-task-scam",
-    regex: /\b(part[-\s]?time\s+job|work\s+from\s+home.{0,40}(?:earn|income|daily)|earn\s+(?:₹|rs\.?|\$|inr)?\s*\d[\d,]*\s*(?:per\s+day|daily|weekly)|like\s+(?:youtube|instagram)\s+videos?\s+and\s+earn|prepaid\s+task|telegram\s+(?:mentor|receptionist|task)|no\s+experience\s+required.{0,30}whatsapp)\b/gi,
+    regex: /\b(part[-\s]?time\s+job|work\s+from\s+home.{0,40}(?:earn|income|daily)|earn\s+(?:₹|rs\.?|\$|inr)?\s*\d[\d,]*\s*(?:per\s+day|daily|weekly)|like\s+(?:youtube|instagram)\s+videos?\s+and\s+earn|prepaid\s+task|telegram\s+(?:mentor|receptionist|task)|no\s+experience\s+required.{0,30}whatsapp|courier\s*&\s*onboarding\s+kit\s+fee|verification\s+deposit|check\s+for\s+office\s+supplies.{0,30}forward|load\s+(?:[^\n]{0,15})?(?:usdt|crypto|bitcoin)\s+into\s+(?:the\s+)?test\s+wallet)\b/gi,
     category: "Employment / Task Fraud",
     technique: "Fake Job / Prepaid Task Bait",
     reason: "Promises unusually high daily payouts for trivial social-media tasks or unverified remote roles, a hallmark of advance-fee task scams.",
     severity: "high",
-    points: 24,
+    points: 26,
     vector: "bait",
   },
   {

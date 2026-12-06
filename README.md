@@ -46,8 +46,18 @@ GEMINI_API_KEY=
 # Optional: Override default Gemini model (defaults to gemini-3.5-flash-lite)
 GEMINI_MODEL=gemini-3.5-flash-lite
 
+# Required in Production: Persistent HMAC secret (>= 32 chars) for signing Investigation Reports
+REPORT_SIGNING_SECRET=
+
+# Required in Production for Distributed Rate Limiting (Upstash Redis REST)
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+
 # Optional: Google Safe Browsing Lookup API v4 key
 GOOGLE_SAFE_BROWSING_API_KEY=
+
+# Optional: Trusted proxy platform ("vercel" | "cloudflare" | "reverse-proxy")
+TRUSTED_PROXY_PLATFORM=
 ```
 
 All API keys remain strictly server-side (`process.env`) and are never exposed to the browser.
@@ -77,9 +87,9 @@ npm run build
 
 ---
 
-## Testing Coverage (`src/__tests__/scam-shield.test.ts`)
+## Testing Coverage (`src/__tests__/`)
 
-Automated Vitest suite verifies:
+Automated Vitest suite (4 test files, 41 tests) verifies:
 - Fake banking SMS detection
 - Suspicious UPI / QR payment request detection
 - Fake remote job / task scam detection
