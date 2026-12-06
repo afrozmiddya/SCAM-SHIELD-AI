@@ -30,12 +30,15 @@ import { SYNTHETIC_SAMPLES } from "@/lib/data/samples";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 
 interface HealthPayload {
-  status: string;
+  status: "operational" | "degraded";
   capabilities: {
     deterministicEngine: boolean;
-    geminiAI: boolean;
+    geminiConfigured: boolean;
+    geminiReachable: "reachable" | "unreachable" | "unconfigured";
+    geminiDetail: string;
     geminiModel: string | null;
-    safeBrowsing: boolean;
+    safeBrowsingConfigured: boolean;
+    rateLimitingMode: "upstash-redis" | "memory-per-instance";
   };
 }
 
@@ -165,15 +168,17 @@ export default function DashboardPage() {
             </p>
             <p
               className={`text-sm font-semibold mt-0.5 ${
-                health?.capabilities.geminiAI
+                health?.capabilities.geminiReachable === "reachable"
                   ? "text-cyan-300"
                   : "text-amber-300"
               }`}
             >
               {health
-                ? health.capabilities.geminiAI
-                  ? `Connected (${health.capabilities.geminiModel})`
-                  : "Key Not Set (Fallback Active)"
+                ? health.capabilities.geminiReachable === "reachable"
+                  ? `Reachable (${health.capabilities.geminiModel})`
+                  : health.capabilities.geminiReachable === "unreachable"
+                    ? "Configured (Unreachable — Fallback)"
+                    : "Unconfigured (Fallback Active)"
                 : "Checking..."}
             </p>
           </div>
@@ -183,19 +188,17 @@ export default function DashboardPage() {
         <div className="rounded-md border border-slate-800 bg-[#0b111a] p-4 flex items-center justify-between">
           <div>
             <p className="text-[11px] font-mono uppercase text-slate-400">
-              Google Safe Browsing v4
+              Safe Browsing &amp; Rate Limit
             </p>
             <p
               className={`text-sm font-semibold mt-0.5 ${
-                health?.capabilities.safeBrowsing
+                health?.capabilities.safeBrowsingConfigured
                   ? "text-emerald-300"
                   : "text-slate-300"
               }`}
             >
               {health
-                ? health.capabilities.safeBrowsing
-                  ? "Configured"
-                  : "Optional Key Unset"
+                ? `${health.capabilities.safeBrowsingConfigured ? "SB Configured" : "SB Unset"} · ${health.capabilities.rateLimitingMode === "upstash-redis" ? "Redis RL" : "Memory RL"}`
                 : "Checking..."}
             </p>
           </div>

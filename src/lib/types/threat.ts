@@ -124,6 +124,7 @@ export interface ThreatReport {
   analysisMode: "gemini-hybrid" | "heuristic-fallback";
   aiModel: string | null;
   aiError?: string;
+  integrityToken?: string;
   isSyntheticSample?: boolean;
   sampleLabel?: string;
 }

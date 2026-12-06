@@ -252,7 +252,8 @@ describe("SCAM SHIELD AI — Phase 6 Detection, Validation & Resilience Suite", 
     const healthRes = await healthGet();
     const healthJson = await healthRes.json();
     expect(JSON.stringify(healthJson)).not.toContain("AIza");
-    expect(healthJson.capabilities.geminiAI).toBe(false);
+    expect(healthJson.capabilities.geminiConfigured).toBe(false);
+    expect(healthJson.capabilities.geminiReachable).toBe("unconfigured");
   });
 
   it("11. Handles Safe Browsing network failures gracefully without crashing analysis", async () => {

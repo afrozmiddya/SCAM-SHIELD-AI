@@ -130,8 +130,8 @@ export function inspectEmailContent(params: EmailInspectionParams) {
       spoofingScore += 75;
       evidence.push({
         id: "email-free-webmail-impersonation",
-        title: "Official-Sounding Display Name Using Free Webmail Domain",
-        detail: `Sender display name "${senderInfo.display}" uses free consumer email domain "${senderInfo.domain}" (${senderInfo.email}), which legitimate banks, corporations, and agencies do not use for official notices.`,
+        title: "Official-Sounding Display Name Using Consumer Webmail",
+        detail: `Sender display name "${senderInfo.display}" uses consumer webmail domain "${senderInfo.domain}" (${senderInfo.email}). Consumer webmail is commonly abused to impersonate established banks, corporations, and government agencies, though small independent organizations occasionally use it.`,
         source: "observed",
         severity: "high",
         category: "Sender Spoofing",
@@ -183,8 +183,8 @@ export function inspectEmailContent(params: EmailInspectionParams) {
       spoofingScore += 90;
       evidence.push({
         id: "email-header-auth-fail",
-        title: `Email Authentication Failures (${authFailures.join(", ")})`,
-        detail: `Provided headers indicate cryptographic/domain authentication failure: ${authFailures.join(", ")}. This strongly suggests spoofing or unauthorized sending infrastructure.`,
+        title: `Pasted Header Claims Indicate Auth Failure (${authFailures.join(", ")})`,
+        detail: `User-supplied header text reports authentication failure: ${authFailures.join(", ")}. This strongly suggests spoofing or unauthorized sending infrastructure.`,
         source: "observed",
         severity: "critical",
         category: "Header Authentication",
@@ -196,13 +196,16 @@ export function inspectEmailContent(params: EmailInspectionParams) {
     ) {
       evidence.push({
         id: "email-header-auth-pass",
-        title: "Header Authentication Signals Present (SPF/DKIM/DMARC)",
+        title: "Self-Reported / Pasted Header Claims (Unverified)",
         detail:
-          "Provided headers report pass values for authentication checks. Note that compromised accounts or newly registered lookalike domains can still pass SPF/DKIM.",
+          "User-pasted header text contains SPF/DKIM/DMARC pass strings. Pasted text is NOT independently verified against live DNS records or cryptographic DKIM signatures, and compromised or lookalike domains can still pass SPF/DKIM.",
         source: "observed",
         severity: "info",
         category: "Header Authentication",
       });
+      limitations.push(
+        "SPF/DKIM/DMARC pass values were parsed from user-pasted header text only and were NOT independently verified against live DNS or mail-server cryptographic signatures."
+      );
     }
   } else {
     limitations.unshift(

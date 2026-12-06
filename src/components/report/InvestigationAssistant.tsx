@@ -45,6 +45,7 @@ export function InvestigationAssistant({ report }: { report: ThreatReport }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: trimmed,
+          integrityToken: report.integrityToken,
           report: {
             id: report.id,
             inputType: report.inputType,

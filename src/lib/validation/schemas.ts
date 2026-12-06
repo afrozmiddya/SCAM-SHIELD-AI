@@ -130,6 +130,7 @@ export const assistantRequestSchema = z.object({
     .trim()
     .min(2, "Please enter a question about this investigation.")
     .max(1200, "Question is too long."),
+  integrityToken: z.string().trim().max(128).optional(),
   report: z.object({
     id: z.string(),
     inputType: z.enum(["url", "message", "email"]),
