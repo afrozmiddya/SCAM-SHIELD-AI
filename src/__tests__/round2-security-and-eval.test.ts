@@ -82,6 +82,7 @@ describe("Round 2 Security, Reliability & Evaluation Audit Suite", () => {
 
     it("fails closed with HTTP 503 in production when Redis is missing or unreachable", async () => {
       vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VERCEL", "1");
       process.env.REPORT_SIGNING_SECRET = "prod-secret-at-least-32-characters-long!";
 
       const reqMissing = new Request("http://localhost/api/analyze", {
@@ -171,6 +172,7 @@ describe("Round 2 Security, Reliability & Evaluation Audit Suite", () => {
 
   describe("3. Trusted Client IP & Proxy Header Hardening", () => {
     it("ignores spoofed leftmost X-Forwarded-For and prefers trusted edge headers", () => {
+      vi.stubEnv("TRUSTED_PROXY_PLATFORM", "reverse-proxy");
       const spoofedReq = new Request("http://localhost/api/analyze", {
         headers: {
           "x-forwarded-for": "1.1.1.1, 203.0.113.55",
@@ -178,6 +180,7 @@ describe("Round 2 Security, Reliability & Evaluation Audit Suite", () => {
       });
       expect(getClientIp(spoofedReq)).toBe("203.0.113.55");
 
+      vi.stubEnv("VERCEL", "1");
       const vercelReq = new Request("http://localhost/api/analyze", {
         headers: {
           "x-forwarded-for": "9.9.9.9",
@@ -188,11 +191,11 @@ describe("Round 2 Security, Reliability & Evaluation Audit Suite", () => {
 
       const malformedReq = new Request("http://localhost/api/analyze", {
         headers: {
-          "x-forwarded-for": "evil<script>, 999.999.999.999",
+          "x-vercel-forwarded-for": "evil<script>",
           "x-real-ip": "not-an-ip",
         },
       });
-      expect(getClientIp(malformedReq)).toBe("unverified-client");
+      expect(getClientIp(malformedReq)).toBe("untrusted-client");
     });
   });
 
@@ -267,7 +270,8 @@ describe("Round 2 Security, Reliability & Evaluation Audit Suite", () => {
       vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
         new Response("{}", { status: 200 })
       );
-      const res = await healthGet();
+      const res = await healthGet(new Request("http://localhost/api/health"));
+      expect(res.status).toBe(503);
       const json = await res.json();
       expect(json.status).toBe("degraded");
       expect(json.capabilities.productionConfigValid).toBe(false);
@@ -284,6 +288,7 @@ describe("Round 2 Security, Reliability & Evaluation Audit Suite", () => {
         JSON.stringify(
           {
             totalExamples: metrics.totalExamples,
+            totalUniqueTemplates: metrics.totalUniqueTemplates,
             scamCount: metrics.scamCount,
             benignCount: metrics.benignCount,
             ambiguousCount: metrics.ambiguousCount,

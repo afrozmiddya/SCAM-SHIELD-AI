@@ -13,10 +13,23 @@ export type RateLimitStoreMode =
 export interface RateLimitResult {
   allowed: boolean;
   unavailable?: boolean;
+  reason?: string;
   limit: number;
   remaining: number;
   resetAtEpochSeconds: number;
   store: RateLimitStoreMode;
+}
+
+export interface ClientIdentityResult {
+  trusted: boolean;
+  id: string | null;
+  source:
+    | "vercel-edge"
+    | "cloudflare-edge"
+    | "trusted-proxy-xff"
+    | "local-dev"
+    | "untrusted";
+  reason?: string;
 }
 
 interface MemoryBucket {
@@ -27,49 +40,160 @@ interface MemoryBucket {
 const MEMORY_BUCKETS = new Map<string, MemoryBucket>();
 const MAX_MEMORY_KEYS = 2000;
 
-function normalizeValidatedIp(candidate: string | null | undefined): string | null {
+function normalizeValidatedIp(
+  candidate: string | null | undefined
+): string | null {
   if (!candidate) return null;
   let trimmed = candidate.trim();
   if (!trimmed) return null;
-  // Strip IPv4 port suffix if present (e.g. "203.0.113.5:12345")
   if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(trimmed)) {
     trimmed = trimmed.split(":")[0];
   }
   return isIP(trimmed) !== 0 ? trimmed : null;
 }
 
+export function getTrustedProxyPlatform():
+  | "vercel"
+  | "cloudflare"
+  | "reverse-proxy"
+  | "none" {
+  if (
+    process.env.VERCEL === "1" ||
+    process.env.TRUSTED_PROXY_PLATFORM === "vercel"
+  ) {
+    return "vercel";
+  }
+  if (process.env.TRUSTED_PROXY_PLATFORM === "cloudflare") {
+    return "cloudflare";
+  }
+  if (process.env.TRUSTED_PROXY_PLATFORM === "reverse-proxy") {
+    return "reverse-proxy";
+  }
+  return "none";
+}
+
 /**
- * Extracts client IP using deployment-trusted proxy headers.
- * Never trusts client-spoofable leftmost X-Forwarded-For entries:
- * 1. Vercel's edge-injected `x-vercel-forwarded-for`
- * 2. Cloudflare's `cf-connecting-ip` or reverse-proxy `x-real-ip`
- * 3. Rightmost trusted hop from `x-forwarded-for` (default 1 hop from right)
+ * Resolves client IP strictly according to the verified deployment proxy model.
+ * - On Vercel (`VERCEL=1` or `TRUSTED_PROXY_PLATFORM=vercel`), trusts
+ *   `x-vercel-forwarded-for` (rightmost entry) and rejects conflicting `x-real-ip`.
+ * - On Cloudflare (`TRUSTED_PROXY_PLATFORM=cloudflare`), trusts `cf-connecting-ip`.
+ * - Behind a configured reverse proxy (`TRUSTED_PROXY_PLATFORM=reverse-proxy`),
+ *   reads `TRUSTED_PROXY_HOPS` from the right of `x-forwarded-for`.
+ * - In local non-production without a proxy platform, assigns `"local-dev-client"`
+ *   rather than trusting arbitrary client-supplied forwarding headers.
+ * - In production without a trustworthy client IP, fails closed (`trusted: false`).
  */
-export function getClientIp(request: Request): string {
-  const vercelIp = normalizeValidatedIp(
-    request.headers.get("x-vercel-forwarded-for")?.split(",").pop()
-  );
-  if (vercelIp) return vercelIp;
+export function resolveClientIdentity(request: Request): ClientIdentityResult {
+  const platform = getTrustedProxyPlatform();
 
-  const cfIp = normalizeValidatedIp(request.headers.get("cf-connecting-ip"));
-  if (cfIp) return cfIp;
+  if (platform === "vercel") {
+    const rawVercelXff = request.headers.get("x-vercel-forwarded-for");
+    const vercelIp = normalizeValidatedIp(
+      rawVercelXff?.split(",").pop()
+    );
+    const rawRealIp = request.headers.get("x-real-ip");
+    const realIp = normalizeValidatedIp(rawRealIp);
 
-  const realIp = normalizeValidatedIp(request.headers.get("x-real-ip"));
-  if (realIp) return realIp;
+    if (rawRealIp && !realIp) {
+      return {
+        trusted: false,
+        id: null,
+        source: "untrusted",
+        reason: "Malformed x-real-ip header on Vercel edge.",
+      };
+    }
 
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
+    if (vercelIp && realIp && vercelIp !== realIp) {
+      return {
+        trusted: false,
+        id: null,
+        source: "untrusted",
+        reason: "Conflicting Vercel edge client IP headers.",
+      };
+    }
+
+    const resolved = vercelIp ?? realIp;
+    if (!resolved) {
+      return {
+        trusted: false,
+        id: null,
+        source: "untrusted",
+        reason: "Missing or malformed Vercel edge client IP.",
+      };
+    }
+
+    return { trusted: true, id: resolved, source: "vercel-edge" };
+  }
+
+  if (platform === "cloudflare") {
+    const cfIp = normalizeValidatedIp(request.headers.get("cf-connecting-ip"));
+    if (!cfIp) {
+      return {
+        trusted: false,
+        id: null,
+        source: "untrusted",
+        reason: "Missing or malformed Cloudflare connecting IP.",
+      };
+    }
+    return { trusted: true, id: cfIp, source: "cloudflare-edge" };
+  }
+
+  if (platform === "reverse-proxy") {
+    const xff = request.headers.get("x-forwarded-for");
+    if (!xff) {
+      return {
+        trusted: false,
+        id: null,
+        source: "untrusted",
+        reason: "Missing X-Forwarded-For from configured reverse proxy.",
+      };
+    }
     const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
     const trustedHops = Math.max(
       1,
       Number(process.env.TRUSTED_PROXY_HOPS ?? "1") || 1
     );
-    const idx = Math.max(0, parts.length - trustedHops);
-    const rightmostTrusted = normalizeValidatedIp(parts[idx]);
-    if (rightmostTrusted) return rightmostTrusted;
+    if (parts.length < trustedHops) {
+      return {
+        trusted: false,
+        id: null,
+        source: "untrusted",
+        reason: "Insufficient proxy hops in X-Forwarded-For.",
+      };
+    }
+    const ip = normalizeValidatedIp(parts[parts.length - trustedHops]);
+    if (!ip) {
+      return {
+        trusted: false,
+        id: null,
+        source: "untrusted",
+        reason: "Malformed IP in trusted X-Forwarded-For hop.",
+      };
+    }
+    return { trusted: true, id: ip, source: "trusted-proxy-xff" };
   }
 
-  return "unverified-client";
+  // No trusted proxy platform configured
+  if (!isProductionEnv()) {
+    return {
+      trusted: true,
+      id: "local-dev-client",
+      source: "local-dev",
+    };
+  }
+
+  return {
+    trusted: false,
+    id: null,
+    source: "untrusted",
+    reason:
+      "Untrusted proxy environment in production: no verified edge IP source configured.",
+  };
+}
+
+export function getClientIp(request: Request): string {
+  const identity = resolveClientIdentity(request);
+  return identity.id ?? "untrusted-client";
 }
 
 function checkMemoryRateLimit(
@@ -151,7 +275,8 @@ export async function checkRedisReachability(): Promise<{
 function handleRedisUnavailable(
   key: string,
   limit: number,
-  windowSeconds: number
+  windowSeconds: number,
+  reason: string
 ): RateLimitResult {
   if (!isProductionEnv()) {
     return checkMemoryRateLimit(key, limit, windowSeconds, "memory-dev-only");
@@ -167,6 +292,7 @@ function handleRedisUnavailable(
   return {
     allowed: false,
     unavailable: true,
+    reason,
     limit,
     remaining: 0,
     resetAtEpochSeconds: Math.ceil(Date.now() / 1000) + 30,
@@ -174,10 +300,71 @@ function handleRedisUnavailable(
   };
 }
 
+interface UpstashPipelineEntry {
+  result?: unknown;
+  error?: unknown;
+}
+
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
+/**
+ * Strictly validates Upstash Redis /pipeline output for [INCR, EXPIRE NX, TTL].
+ * Never defaults missing/null/malformed results to 1.
+ */
+export function parseAndValidateRedisPipeline(
+  raw: unknown,
+  windowSeconds: number
+): { ok: true; count: number; ttl: number } | { ok: false; reason: string } {
+  if (!Array.isArray(raw) || raw.length < 3) {
+    return { ok: false, reason: "Malformed Redis pipeline array" };
+  }
+
+  const [incrEntry, expireEntry, ttlEntry] = raw as UpstashPipelineEntry[];
+  if (
+    !isPlainObject(incrEntry) ||
+    !isPlainObject(expireEntry) ||
+    !isPlainObject(ttlEntry)
+  ) {
+    return { ok: false, reason: "Malformed Redis pipeline entry" };
+  }
+
+  if (
+    incrEntry.error !== undefined ||
+    expireEntry.error !== undefined ||
+    ttlEntry.error !== undefined
+  ) {
+    return { ok: false, reason: "Redis command error in pipeline response" };
+  }
+
+  const count = incrEntry.result;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
+    return { ok: false, reason: "Invalid INCR result from Redis" };
+  }
+
+  const expireRes = expireEntry.result;
+  if (expireRes !== 0 && expireRes !== 1) {
+    return { ok: false, reason: "Invalid EXPIRE result from Redis" };
+  }
+
+  const ttl = ttlEntry.result;
+  if (
+    typeof ttl !== "number" ||
+    !Number.isInteger(ttl) ||
+    ttl < 1 ||
+    ttl > windowSeconds + 5
+  ) {
+    return { ok: false, reason: "Invalid TTL result from Redis" };
+  }
+
+  return { ok: true, count, ttl };
+}
+
 /**
  * Distributed rate limiting via Upstash Redis REST API.
- * In production, FAILS CLOSED (HTTP 503) if Redis is missing or unreachable,
- * unless RATE_LIMIT_ALLOW_IN_MEMORY_FALLBACK=true is explicitly set.
+ * In production, FAILS CLOSED (HTTP 503) if Redis is missing, unreachable,
+ * or returns malformed/error pipeline responses.
  */
 export async function checkRateLimit(
   bucketName: string,
@@ -190,7 +377,12 @@ export async function checkRateLimit(
   const key = `scamshield:rl:${bucketName}:${clientKey}`;
 
   if (!redisUrl || !redisToken) {
-    return handleRedisUnavailable(key, limit, windowSeconds);
+    return handleRedisUnavailable(
+      key,
+      limit,
+      windowSeconds,
+      "Redis credentials not configured"
+    );
   }
 
   try {
@@ -209,22 +401,50 @@ export async function checkRateLimit(
     });
 
     if (!pipelineRes.ok) {
-      return handleRedisUnavailable(key, limit, windowSeconds);
+      return handleRedisUnavailable(
+        key,
+        limit,
+        windowSeconds,
+        `Redis HTTP ${pipelineRes.status}`
+      );
     }
 
-    const data = (await pipelineRes.json()) as Array<{ result?: number }>;
-    const count = Number(data?.[0]?.result ?? 1);
-    const ttl = Math.max(1, Number(data?.[2]?.result ?? windowSeconds));
+    let rawJson: unknown;
+    try {
+      rawJson = await pipelineRes.json();
+    } catch {
+      return handleRedisUnavailable(
+        key,
+        limit,
+        windowSeconds,
+        "Malformed JSON from Redis"
+      );
+    }
+
+    const validated = parseAndValidateRedisPipeline(rawJson, windowSeconds);
+    if (!validated.ok) {
+      return handleRedisUnavailable(
+        key,
+        limit,
+        windowSeconds,
+        validated.reason
+      );
+    }
 
     return {
-      allowed: count <= limit,
+      allowed: validated.count <= limit,
       limit,
-      remaining: Math.max(0, limit - count),
-      resetAtEpochSeconds: Math.ceil(Date.now() / 1000) + ttl,
+      remaining: Math.max(0, limit - validated.count),
+      resetAtEpochSeconds: Math.ceil(Date.now() / 1000) + validated.ttl,
       store: "upstash-redis",
     };
   } catch {
-    return handleRedisUnavailable(key, limit, windowSeconds);
+    return handleRedisUnavailable(
+      key,
+      limit,
+      windowSeconds,
+      "Redis network or timeout error"
+    );
   }
 }
 

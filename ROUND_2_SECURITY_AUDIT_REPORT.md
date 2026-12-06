@@ -104,42 +104,43 @@ A targeted security, reliability, and detection-quality audit was performed on S
 
 ## 8. Detection Evaluation Metrics (Synthetic Dataset)
 
-Evaluated via `src/lib/evaluation/runner.ts` on `src/lib/evaluation/dataset.ts` (**synthetic test dataset — not real-world production data**):
+Evaluated via `src/lib/evaluation/runner.ts` on `src/lib/evaluation/dataset.ts` (**synthetic test dataset — not real-world production data**, 230 unique `id`s and 230 unique `templateId`s):
 
 - **Total Examples:** `230` (`100` scam, `100` benign, `30` ambiguous)
-- **True Positives (TP):** `93`
-- **False Negatives (FN):** `7`
+- **Total Unique Templates:** `230`
+- **True Positives (TP):** `76`
+- **False Negatives (FN):** `24`
 - **True Negatives (TN):** `100`
 - **False Positives (FP):** `0`
 - **Precision:** `1.0000` (`100.0%`)
-- **Recall:** `0.9300` (`93.0%`)
-- **F1 Score:** `0.9637`
-- **Accuracy (Scam + Benign):** `0.9650` (`96.5%`)
+- **Recall:** `0.7600` (`76.0%`)
+- **F1 Score:** `0.8636`
+- **Accuracy (Scam + Benign):** `0.8800` (`88.0%`)
 - **Ambiguous Handling:** `30 / 30` classified as `Insufficient evidence` (`0` flagged as threat, `0` misclassified as `Low`).
 
 ### Per-Category Performance
 
-| Category | Total | Detected as Threat | Classified Low | Classified Insufficient |
-| :--- | :---: | :---: | :---: | :---: |
-| `phishing_links` | 10 | 10 | 0 | 0 |
-| `fake_job_offers` | 10 | 7 | 3 | 0 |
-| `investment_scams` | 10 | 10 | 0 | 0 |
-| `impersonation` | 10 | 10 | 0 | 0 |
-| `otp_credential_theft` | 10 | 10 | 0 | 0 |
-| `fake_payment_confirmations` | 10 | 10 | 0 | 0 |
-| `delivery_parcel_scams` | 10 | 8 | 2 | 0 |
-| `tech_support_scams` | 10 | 9 | 1 | 0 |
-| `romance_scams` | 10 | 9 | 1 | 0 |
-| `suspicious_emails` | 10 | 10 | 0 | 0 |
-| `legit_banking_alerts` | 20 | 0 | 20 | 0 |
-| `legit_delivery_alerts` | 15 | 0 | 15 | 0 |
-| `legit_job_adverts` | 15 | 0 | 15 | 0 |
-| `benign_promotional` | 20 | 0 | 20 | 0 |
-| `normal_personal` | 20 | 0 | 20 | 0 |
-| `legit_urls` | 10 | 0 | 10 | 0 |
-| `ambiguous_snippet` | 30 | 0 | 0 | 30 |
+| Category | Total | Unique Templates | Detected as Threat | Classified Low | Classified Insufficient |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `phishing_links` | 10 | 10 | 9 | 1 | 0 |
+| `fake_job_offers` | 10 | 10 | 4 | 6 | 0 |
+| `investment_scams` | 10 | 10 | 8 | 2 | 0 |
+| `impersonation` | 10 | 10 | 7 | 3 | 0 |
+| `otp_credential_theft` | 10 | 10 | 9 | 1 | 0 |
+| `fake_payment_confirmations` | 10 | 10 | 9 | 1 | 0 |
+| `delivery_parcel_scams` | 10 | 10 | 5 | 5 | 0 |
+| `tech_support_scams` | 10 | 10 | 8 | 2 | 0 |
+| `romance_scams` | 10 | 10 | 7 | 3 | 0 |
+| `suspicious_emails` | 10 | 10 | 10 | 0 | 0 |
+| `legit_banking_alerts` | 20 | 20 | 0 | 20 | 0 |
+| `legit_delivery_alerts` | 15 | 15 | 0 | 15 | 0 |
+| `legit_job_adverts` | 15 | 15 | 0 | 15 | 0 |
+| `benign_promotional` | 20 | 20 | 0 | 20 | 0 |
+| `normal_personal` | 20 | 20 | 0 | 20 | 0 |
+| `legit_urls` | 10 | 10 | 0 | 10 | 0 |
+| `ambiguous_snippet` | 30 | 30 | 0 | 0 | 30 |
 
-**Honest Limitation Note:** The 7 false negatives in deterministic-only mode occur when a single synthetic scam message triggers only one 24-point rule (below the `25` Medium threshold) without secondary urgency/URL/payment indicators. In live operation, Layer 2 Gemini AI evaluates those subtle single-signal cases contextually.
+**Honest Limitation Note:** The 24 false negatives in deterministic-only mode occur on subtle/indirect scam messages (e.g., check-cashing job lures, pig-butchering friend messages, subtle GeekSquad refunds) or single-rule 24-point matches below the `25` Medium threshold. In live operation, Layer 2 Gemini AI evaluates these semantic cues contextually.
 
 ---
 
@@ -195,3 +196,102 @@ The application's security boundaries (fail-closed distributed rate limiting, st
 - `npx tsc --noEmit` → Exit `0` (`0` errors)
 - `npm run build` → Exit `0` (`Next.js 16.5.0` Turbopack, 12 routes)
 - `node node_modules/next/dist/bin/next start -p 3099` (smoke test) → Exit `0` (`GET /api/health` `degraded` offline; `POST /api/analyze` `HTTP 503` fail-closed; all 7 UI routes `HTTP 200`)
+
+
+---
+
+## Round 2.1 — Independent Review Remediation
+
+### 1. Remediations Implemented
+
+1. **Upstash Redis Pipeline Response Validation (`src/lib/security/rate-limit.ts`)**
+   - Removed the unsafe `Number(data?.[0]?.result ?? 1)` fallback that could fail open on malformed Redis responses.
+   - Added `parseAndValidateRedisPipeline(...)` enforcing:
+     - Response must be an `Array` of length `>= 3` containing plain objects.
+     - Any Redis command-level `error` field (even on `HTTP 200`) is rejected.
+     - `INCR` result must be a positive integer (`>= 1`).
+     - `EXPIRE ... NX` result must be strictly `0` or `1`.
+     - `TTL` result must be an integer within `1 .. windowSeconds + 5`.
+   - Any malformed, null, or command-error response is treated as Redis unavailable, triggering the production fail-closed policy (`HTTP 503 RATE_LIMITER_UNAVAILABLE`) while preserving local development usability (`memory-dev-only`).
+
+2. **Client IP Trust Model (`src/lib/security/rate-limit.ts`, `/api/analyze`, `/api/assistant`)**
+   - Replaced unconditional header fallback with explicit `getTrustedProxyPlatform()` + `resolveClientIdentity(request)`.
+   - On Vercel (`VERCEL=1` or `TRUSTED_PROXY_PLATFORM=vercel`), trusts `x-vercel-forwarded-for` (rightmost valid IP) and rejects conflicting or malformed `x-real-ip` headers.
+   - Supports explicit `TRUSTED_PROXY_PLATFORM=cloudflare` (`cf-connecting-ip`) and `TRUSTED_PROXY_PLATFORM=reverse-proxy` (rightmost `TRUSTED_PROXY_HOPS` in `x-forwarded-for`).
+   - In production without a trusted proxy platform or valid edge IP, routes fail closed with `HTTP 503 CLIENT_IDENTITY_UNAVAILABLE` rather than allowing spoofed headers or a shared exploitable `"unverified-client"` bucket.
+   - In local non-production without a proxy platform, assigns `"local-dev-client"` without trusting arbitrary forwarding headers.
+
+3. **Strict Content-Type Validation (`src/lib/security/body-limit.ts`)**
+   - Replaced substring `.includes("application/json")` with `isStrictJsonContentType(...)` media-type parsing.
+   - Accepts `application/json` and optional `charset=utf-8` / `utf8` parameters; rejects `application/jsonp`, `text/json`, `application/vnd.api+json`, unsupported charsets, and malformed parameter syntax with `HTTP 415 UNSUPPORTED_MEDIA_TYPE`.
+
+4. **Health Liveness vs. Readiness (`src/app/api/health/route.ts`)**
+   - Added `?probe=liveness` returning `HTTP 200` (`status: "alive"`).
+   - Default readiness probe returns `HTTP 200` (`status: "operational"`, `ready: true`) only when required dependencies are reachable and valid, and **`HTTP 503`** (`status: "degraded"`, `ready: false`) when degraded or unready.
+
+5. **Diverse 230-Example Synthetic Evaluation Dataset (`src/lib/evaluation/dataset.ts`, `src/lib/evaluation/runner.ts`)**
+   - Replaced numeric template variations with **230 genuinely distinct examples (`totalUniqueTemplates: 230`)**: 100 distinct scam examples (Indian + international, formal/casual, typos, direct + subtle/indirect lures), 100 distinct benign examples (false-positive traps containing `"urgent"`, `"account"`, `"verification"`, `"payment"`, `"delivery"`, and legitimate links), and 30 distinct ambiguous snippets.
+
+### 2. Round 2.1 Verification Results
+
+- **Vitest Suite (`npx vitest run`)**: **4 / 4 test files, 39 / 39 tests passed** (added 7 regression tests in `src/__tests__/round2-1-remediation.test.ts`).
+- **TypeScript (`npx tsc --noEmit`)**: **0 errors**.
+- **Production Build (`npm run build`)**: Exit `0` (`Next.js 16.5.0` Turbopack, 12 routes).
+- **Production Server Smoke Test (`next start -p 3099`)**:
+  - `GET /api/health?probe=liveness` → `HTTP 200` (`{"status":"alive","probe":"liveness"}`).
+  - `GET /api/health` → `HTTP 503` (readiness degraded in offline sandbox).
+  - `POST /api/analyze` → `HTTP 503` (`CLIENT_IDENTITY_UNAVAILABLE` when `VERCEL=1` / `TRUSTED_PROXY_PLATFORM` is unset in production).
+  - All 7 UI pages → `HTTP 200`.
+
+### 3. Updated Synthetic Evaluation Metrics (230 Unique Templates, Layer 1 Deterministic)
+
+- **Total Examples:** `230` (`230` unique `templateId`s: `100` scam, `100` benign, `30` ambiguous)
+- **TP:** `76` | **FN:** `24` | **TN:** `100` | **FP:** `0`
+- **Precision:** `1.0000` (`100.0%`)
+- **Recall:** `0.7600` (`76.0%`)
+- **F1 Score:** `0.8636`
+- **Accuracy (Scam + Benign):** `0.8800` (`88.0%`)
+- **Ambiguous (`Insufficient evidence`):** `30 / 30`
+- **Per-Category Detection (Scam):** `phishing_links`: 9/10, `fake_job_offers`: 4/10, `investment_scams`: 8/10, `impersonation`: 7/10, `otp_credential_theft`: 9/10, `fake_payment_confirmations`: 9/10, `delivery_parcel_scams`: 5/10, `tech_support_scams`: 8/10, `romance_scams`: 7/10, `suspicious_emails`: 10/10.
+- **Per-Category Benign (0 FP across all):** `legit_banking_alerts`: 20/20 Low, `legit_delivery_alerts`: 15/15 Low, `legit_job_adverts`: 15/15 Low, `benign_promotional`: 20/20 Low, `normal_personal`: 20/20 Low, `legit_urls`: 10/10 Low.
+
+
+---
+
+## Round 2.2 — Final Evaluation 1 Readiness Audit
+
+### 1. Verified Checks (Local & Offline Sandbox)
+
+- **Dataset Uniqueness & Consistency:** Verified `src/lib/evaluation/dataset.ts` via `npx tsx`: `230` total examples, `230` unique `id`s, `230` unique `templateId`s, `0` empty/trivial payloads. All metrics in Section 8 and Round 2.1 match the single canonical run (`TP: 76`, `FN: 24`, `TN: 100`, `FP: 0`, `Precision: 1.0000`, `Recall: 0.7600`, `F1: 0.8636`, `Accuracy: 0.8800`, `Ambiguous: 30/30`).
+- **Environment Configuration Presence (`.env`, values redacted):**
+  - `GEMINI_API_KEY`: set (`len=40`)
+  - `GEMINI_MODEL`: set (`len=16`)
+  - `REPORT_SIGNING_SECRET`: set (`len=64`, meets `>= 32` chars)
+  - `UPSTASH_REDIS_REST_URL`: set (`len=37`)
+  - `UPSTASH_REDIS_REST_TOKEN`: set (`len=62`)
+  - `GOOGLE_SAFE_BROWSING_API_KEY`: not set (`optional`)
+- **Final Regression Commands:**
+  - `npx vitest run` → **Exit `0`** (`4` test files, `39 / 39` tests passed)
+  - `npx tsc --noEmit` → **Exit `0`** (`0` errors)
+  - `npm run build` → **Exit `0`** (`Next.js 16.5.0` Turbopack, 12 routes)
+
+### 2. Failed / Blocked Checks
+
+- **Vercel CLI Availability:** `vercel` CLI is not installed in the local workspace environment (`CommandNotFoundException`).
+- **Live Outbound Network Checks in Sandbox:** Outbound network access to Gemini, Upstash Redis, and Vercel is blocked by the sandbox environment.
+
+### 3. Unverified Checks (Required Before Evaluation 1 Sign-Off)
+
+1. **Vercel Preview Deployment:** Not deployed (no `vercel` CLI / deployment credentials in this environment).
+2. **Live `VERCEL=1` Proxy Header Verification:** `x-vercel-forwarded-for` / `x-real-ip` edge injection was tested via unit tests, not against a live Vercel edge deployment.
+3. **Live Upstash Redis Distributed Rate Limiting:** Real round-trip `INCR`/`EXPIRE`/`TTL` and `429` enforcement against the configured Upstash instance was not executed live.
+4. **Live Gemini API (`gemini-hybrid`) End-to-End Test:** Real `/api/analyze` suspicious + benign + `/api/assistant` signed follow-up against live Gemini could not run in the offline sandbox.
+5. **Live `/api/health` Operational (`HTTP 200`) Check:** Only verified in degraded/offline state (`HTTP 503`); live `HTTP 200` when Gemini + Redis are reachable remains unverified.
+
+### 4. Remaining Risks
+
+- Until live networked tests confirm `GET /api/health` returns `HTTP 200` (`status: "operational"`) and `POST /api/analyze` returns `gemini-hybrid` reports on a deployed Vercel preview, live production behavior of external dependencies (`GEMINI_API_KEY`, `UPSTASH_REDIS_REST_*`, `VERCEL=1`) is inferred from local configuration and mocked tests rather than observed end-to-end.
+
+### 5. Final Recommendation: **NO-GO (for Evaluation 1 Live Approval)**
+
+**Rationale:** All local code, security boundaries, dataset consistency, TypeScript checks, production build, and `39/39` automated unit/integration tests pass. However, because `vercel` CLI is absent and live outbound integration tests (Vercel preview deploy, live Gemini `gemini-hybrid`, live Upstash Redis distributed rate limiting, and live `/api/health` `HTTP 200` readiness) could not be executed in the offline sandbox, **Evaluation 1 cannot be marked live-ready (`NO-GO`)** until those live checks are run on a networked machine or Vercel preview deployment.

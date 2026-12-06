@@ -249,7 +249,7 @@ describe("SCAM SHIELD AI — Phase 6 Detection, Validation & Resilience Suite", 
     expect(assistantReply.answer).toContain("offline guidance mode");
 
     // Health endpoint never leaks secrets
-    const healthRes = await healthGet();
+    const healthRes = await healthGet(new Request("http://localhost/api/health"));
     const healthJson = await healthRes.json();
     expect(JSON.stringify(healthJson)).not.toContain("AIza");
     expect(healthJson.capabilities.geminiConfigured).toBe(false);

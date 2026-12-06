@@ -7,6 +7,7 @@ import { buildSyntheticEvaluationDataset } from "./dataset";
 export interface CategoryMetrics {
   category: string;
   total: number;
+  uniqueTemplates: number;
   detectedAsThreat: number;
   classifiedLow: number;
   classifiedInsufficient: number;
@@ -14,6 +15,7 @@ export interface CategoryMetrics {
 
 export interface EvaluationMetricsReport {
   totalExamples: number;
+  totalUniqueTemplates: number;
   scamCount: number;
   benignCount: number;
   ambiguousCount: number;
@@ -47,22 +49,34 @@ export async function runSyntheticEvaluation(): Promise<EvaluationMetricsReport>
   let ambiguousClassifiedLow = 0;
   let ambiguousFlaggedThreat = 0;
 
-  const categoryMap = new Map<string, CategoryMetrics>();
+  const allTemplates = new Set<string>();
+  const categoryMap = new Map<
+    string,
+    {
+      total: number;
+      templates: Set<string>;
+      detectedAsThreat: number;
+      classifiedLow: number;
+      classifiedInsufficient: number;
+    }
+  >();
 
   for (const item of dataset) {
+    allTemplates.add(item.templateId);
     const res = await runDeterministicAnalysis(item.payload);
     const label = classifyRiskScore(res.baselineScore, res.insufficientEvidence);
     const predictedThreat =
       label === "Critical" || label === "High" || label === "Medium";
 
     const cat = categoryMap.get(item.category) ?? {
-      category: item.category,
       total: 0,
+      templates: new Set<string>(),
       detectedAsThreat: 0,
       classifiedLow: 0,
       classifiedInsufficient: 0,
     };
     cat.total += 1;
+    cat.templates.add(item.templateId);
     if (predictedThreat) cat.detectedAsThreat += 1;
     else if (label === "Low") cat.classifiedLow += 1;
     else cat.classifiedInsufficient += 1;
@@ -101,6 +115,7 @@ export async function runSyntheticEvaluation(): Promise<EvaluationMetricsReport>
 
   return {
     totalExamples: dataset.length,
+    totalUniqueTemplates: allTemplates.size,
     scamCount,
     benignCount,
     ambiguousCount,
@@ -115,6 +130,13 @@ export async function runSyntheticEvaluation(): Promise<EvaluationMetricsReport>
     ambiguousHandledAsInsufficient,
     ambiguousClassifiedLow,
     ambiguousFlaggedThreat,
-    perCategory: Array.from(categoryMap.values()),
+    perCategory: Array.from(categoryMap.entries()).map(([category, v]) => ({
+      category,
+      total: v.total,
+      uniqueTemplates: v.templates.size,
+      detectedAsThreat: v.detectedAsThreat,
+      classifiedLow: v.classifiedLow,
+      classifiedInsufficient: v.classifiedInsufficient,
+    })),
   };
 }

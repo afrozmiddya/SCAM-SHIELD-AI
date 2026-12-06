@@ -238,7 +238,8 @@ describe("Phase 1–3 Audit: Consistency, Security, Trust Boundary, Corpus & Adv
       const bigRes = await analyzePost(bigReq);
       expect(bigRes.status).toBe(413);
 
-      // Exhaust rate limit (20/min) for dedicated test IP
+      // Exhaust rate limit (20/min) for dedicated test IP on simulated Vercel edge
+      vi.stubEnv("VERCEL", "1");
       let lastStatus = 200;
       let retryHeader: string | null = null;
       for (let i = 0; i < 22; i++) {
@@ -246,7 +247,7 @@ describe("Phase 1–3 Audit: Consistency, Security, Trust Boundary, Corpus & Adv
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "x-forwarded-for": "192.0.2.99",
+            "x-vercel-forwarded-for": "192.0.2.99",
           },
           body: JSON.stringify({ type: "url", url: "https://example.com" }),
         });
@@ -260,7 +261,8 @@ describe("Phase 1–3 Audit: Consistency, Security, Trust Boundary, Corpus & Adv
     });
 
     it("differentiates configured vs reachable vs unreachable Gemini in /api/health without leaking secrets", async () => {
-      const resUnconf = await healthGet();
+      const resUnconf = await healthGet(new Request("http://localhost/api/health"));
+      expect(resUnconf.status).toBe(503);
       const jsonUnconf = await resUnconf.json();
       expect(jsonUnconf.status).toBe("degraded");
       expect(jsonUnconf.capabilities.geminiConfigured).toBe(false);
@@ -270,7 +272,8 @@ describe("Phase 1–3 Audit: Consistency, Security, Trust Boundary, Corpus & Adv
       vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
         new Response("{}", { status: 200 })
       );
-      const resReach = await healthGet();
+      const resReach = await healthGet(new Request("http://localhost/api/health"));
+      expect(resReach.status).toBe(200);
       const jsonReach = await resReach.json();
       expect(jsonReach.status).toBe("operational");
       expect(jsonReach.capabilities.geminiReachable).toBe("reachable");

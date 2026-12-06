@@ -3,6 +3,43 @@ export type BodyReadResult =
   | { ok: false; status: 400 | 413 | 415; code: string; error: string };
 
 /**
+ * Strictly parses the Content-Type header.
+ * Accepts `application/json` with optional `charset=utf-8` (or `utf8`).
+ * Rejects `application/jsonp`, `text/json`, unsupported charsets, and malformed parameters.
+ */
+export function isStrictJsonContentType(headerValue: string | null): boolean {
+  if (!headerValue) return false;
+  const parts = headerValue.split(";");
+  const mediaType = parts[0]?.trim().toLowerCase();
+  if (mediaType !== "application/json") {
+    return false;
+  }
+
+  for (let i = 1; i < parts.length; i++) {
+    const param = parts[i].trim();
+    if (!param) return false;
+    const eqIdx = param.indexOf("=");
+    if (eqIdx <= 0) return false;
+    const key = param.slice(0, eqIdx).trim().toLowerCase();
+    const val = param
+      .slice(eqIdx + 1)
+      .trim()
+      .replace(/^"|"$/g, "")
+      .toLowerCase();
+
+    if (key === "charset") {
+      if (val !== "utf-8" && val !== "utf8") {
+        return false;
+      }
+    } else {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * Reads and parses a JSON request body using a streaming byte counter.
  * Rejects oversized Content-Length immediately AND cancels the stream
  * mid-flight if the actual received bytes exceed maxBytes.
@@ -11,13 +48,12 @@ export async function readJsonBodyWithLimit(
   request: Request,
   maxBytes: number
 ): Promise<BodyReadResult> {
-  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
-  if (!contentType.includes("application/json")) {
+  if (!isStrictJsonContentType(request.headers.get("content-type"))) {
     return {
       ok: false,
       status: 415,
       code: "UNSUPPORTED_MEDIA_TYPE",
-      error: "Content-Type must be application/json.",
+      error: "Content-Type must be application/json (optional charset=utf-8).",
     };
   }
 

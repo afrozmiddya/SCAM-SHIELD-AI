@@ -9,7 +9,7 @@ import { readJsonBodyWithLimit } from "@/lib/security/body-limit";
 import {
   buildRateLimitHeaders,
   checkRateLimit,
-  getClientIp,
+  resolveClientIdentity,
 } from "@/lib/security/rate-limit";
 import { SigningConfigurationError } from "@/lib/security/report-signature";
 import { analysisRequestSchema } from "@/lib/validation/schemas";
@@ -19,10 +19,21 @@ const ANALYZE_RATE_LIMIT = 20;
 const ANALYZE_WINDOW_SECONDS = 60;
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request);
+  const identity = resolveClientIdentity(request);
+  if (!identity.trusted || !identity.id) {
+    return NextResponse.json(
+      {
+        error:
+          "Unable to verify client network identity under the active proxy trust policy.",
+        code: "CLIENT_IDENTITY_UNAVAILABLE",
+      },
+      { status: 503 }
+    );
+  }
+
   const rl = await checkRateLimit(
     "analyze",
-    ip,
+    identity.id,
     ANALYZE_RATE_LIMIT,
     ANALYZE_WINDOW_SECONDS
   );

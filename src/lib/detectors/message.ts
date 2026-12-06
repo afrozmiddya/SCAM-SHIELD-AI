@@ -32,7 +32,7 @@ const MESSAGE_RULES: PatternRule[] = [
   },
   {
     id: "msg-fear-suspension",
-    regex: /\b(account\s+(?:has\s+been\s+)?(?:suspended|blocked|frozen|locked|terminated|deactivated)|unauthorized\s+(?:login|transaction|access)|legal\s+action|arrest\s+warrant|cyber\s+crime|police\s+complaint|court\s+notice|customs\s+seized|penalty\s+charges)\b/gi,
+    regex: /\b(account\s+(?:has\s+been\s+)?(?:suspended|blocked|frozen|locked|terminated|deactivated)|unauthorized\s+(?:login|transaction|access)|legal\s+(?:action|alert|notice)|in\s+jeopardy|arrest\s+warrant|cyber\s+crime|police\s+complaint|court\s+notice|customs\s+seized|penalty\s+charges)\b/gi,
     category: "Fear & Coercion",
     technique: "Fear / Account-Lockout Coercion",
     reason: "Threatens severe consequences (account suspension, legal/police action, or unauthorized activity) to trigger panic.",
@@ -155,7 +155,7 @@ const MESSAGE_RULES: PatternRule[] = [
 export function extractIndicatorsFromText(text: string): ExtractedIndicators {
   const urlMatches =
     text.match(
-      /(?:https?:\/\/[^\s<>"{}|\\^`[\]]+)|(?:\b(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|cutt\.ly|rb\.gy|wa\.me|t\.me)\/[^\s<>"{}|\\^`[\]]+)/gi
+      /(?:https?:\/\/[^\s<>"{}|\\^`[\]]+)|(?:\bwww\.[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s<>"{}|\\^`[\]]*)?)|(?:(?<![@\w.-])(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,12}\/[^\s<>"{}|\\^`[\]]+)/gi
     ) ?? [];
   const emailMatches =
     text.match(/\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g) ?? [];
