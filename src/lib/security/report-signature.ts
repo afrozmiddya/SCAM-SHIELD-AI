@@ -1,4 +1,18 @@
 import crypto from "node:crypto";
+import { isProductionEnv } from "@/lib/config/env";
+
+export const MIN_SECRET_LENGTH = 32;
+export const DEFAULT_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_FUTURE_SKEW_MS = 60 * 1000;
+const LOCAL_DEV_FALLBACK_SECRET =
+  "scam-shield-local-dev-only-secret-do-not-use-in-prod-32bytes";
+
+export class SigningConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SigningConfigurationError";
+  }
+}
 
 export interface SignableReportContext {
   id: string;
@@ -25,19 +39,40 @@ export interface SignableReportContext {
   }>;
 }
 
-const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString("hex");
-
-function getSigningSecret(): string {
+function getVerificationSecrets(): { primary: string; previous: string | null } {
   const configured = process.env.REPORT_SIGNING_SECRET?.trim();
-  if (configured) return configured;
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (geminiKey) {
-    return crypto
-      .createHash("sha256")
-      .update(`scam-shield-report-hmac:${geminiKey}`)
-      .digest("hex");
+  const previous = process.env.REPORT_SIGNING_SECRET_PREVIOUS?.trim() || null;
+
+  if (isProductionEnv()) {
+    if (!configured) {
+      throw new SigningConfigurationError(
+        "REPORT_SIGNING_SECRET is required in production."
+      );
+    }
+    if (configured.length < MIN_SECRET_LENGTH) {
+      throw new SigningConfigurationError(
+        `REPORT_SIGNING_SECRET must be at least ${MIN_SECRET_LENGTH} characters in production.`
+      );
+    }
+    if (previous && previous.length < MIN_SECRET_LENGTH) {
+      throw new SigningConfigurationError(
+        `REPORT_SIGNING_SECRET_PREVIOUS must be at least ${MIN_SECRET_LENGTH} characters when set.`
+      );
+    }
+    return { primary: configured, previous };
   }
-  return EPHEMERAL_DEV_SECRET;
+
+  if (configured && configured.length < MIN_SECRET_LENGTH) {
+    throw new SigningConfigurationError(
+      `REPORT_SIGNING_SECRET must be at least ${MIN_SECRET_LENGTH} characters.`
+    );
+  }
+
+  return {
+    primary: configured || LOCAL_DEV_FALLBACK_SECRET,
+    previous:
+      previous && previous.length >= MIN_SECRET_LENGTH ? previous : null,
+  };
 }
 
 function canonicalizeReportContext(ctx: SignableReportContext): string {
@@ -67,24 +102,68 @@ function canonicalizeReportContext(ctx: SignableReportContext): string {
   });
 }
 
-export function signReportContext(ctx: SignableReportContext): string {
-  const payload = canonicalizeReportContext(ctx);
+function computeHmacHex(
+  secret: string,
+  issuedAtMs: number,
+  canonicalPayload: string
+): string {
   return crypto
-    .createHmac("sha256", getSigningSecret())
-    .update(payload)
+    .createHmac("sha256", secret)
+    .update(`v1.${issuedAtMs}.${canonicalPayload}`)
     .digest("hex");
+}
+
+function timingSafeHexEquals(aHex: string, bHex: string): boolean {
+  const a = Buffer.from(aHex, "hex");
+  const b = Buffer.from(bHex, "hex");
+  if (a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function signReportContext(
+  ctx: SignableReportContext,
+  issuedAtMs: number = Date.now()
+): string {
+  const { primary } = getVerificationSecrets();
+  const canonicalPayload = canonicalizeReportContext(ctx);
+  const macHex = computeHmacHex(primary, issuedAtMs, canonicalPayload);
+  return `v1.${issuedAtMs}.${macHex}`;
 }
 
 export function verifyReportContextSignature(
   ctx: SignableReportContext,
-  token: string | undefined
+  token: string | undefined,
+  options?: { nowMs?: number; ttlMs?: number }
 ): boolean {
-  if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
-    return false;
+  if (!token) return false;
+
+  const match = token.match(/^v1\.(\d{10,16})\.([a-f0-9]{64})$/i);
+  if (!match) return false;
+
+  const issuedAtMs = Number(match[1]);
+  const providedHex = match[2].toLowerCase();
+  if (!Number.isFinite(issuedAtMs)) return false;
+
+  const nowMs = options?.nowMs ?? Date.now();
+  const ttlMs = options?.ttlMs ?? DEFAULT_TOKEN_TTL_MS;
+
+  if (issuedAtMs - nowMs > MAX_FUTURE_SKEW_MS) return false;
+  if (nowMs - issuedAtMs > ttlMs) return false;
+
+  const { primary, previous } = getVerificationSecrets();
+  const canonicalPayload = canonicalizeReportContext(ctx);
+
+  const expectedPrimary = computeHmacHex(primary, issuedAtMs, canonicalPayload);
+  if (timingSafeHexEquals(expectedPrimary, providedHex)) {
+    return true;
   }
-  const expected = signReportContext(ctx);
-  const a = Buffer.from(expected, "hex");
-  const b = Buffer.from(token.toLowerCase(), "hex");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+
+  if (previous) {
+    const expectedPrev = computeHmacHex(previous, issuedAtMs, canonicalPayload);
+    if (timingSafeHexEquals(expectedPrev, providedHex)) {
+      return true;
+    }
+  }
+
+  return false;
 }

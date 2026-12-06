@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { runAssistantFollowUp } from "@/lib/ai/gemini";
+import { readJsonBodyWithLimit } from "@/lib/security/body-limit";
 import {
   buildRateLimitHeaders,
   checkRateLimit,
   getClientIp,
 } from "@/lib/security/rate-limit";
-import { verifyReportContextSignature } from "@/lib/security/report-signature";
+import {
+  SigningConfigurationError,
+  verifyReportContextSignature,
+} from "@/lib/security/report-signature";
 import { assistantRequestSchema } from "@/lib/validation/schemas";
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -22,6 +26,17 @@ export async function POST(request: Request) {
   );
   const rlHeaders = buildRateLimitHeaders(rl);
 
+  if (rl.unavailable) {
+    return NextResponse.json(
+      {
+        error:
+          "Distributed rate-limiting service is currently unavailable. Please retry shortly.",
+        code: "RATE_LIMITER_UNAVAILABLE",
+      },
+      { status: 503, headers: rlHeaders }
+    );
+  }
+
   if (!rl.allowed) {
     return NextResponse.json(
       {
@@ -32,48 +47,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_BODY_BYTES) {
+  const bodyResult = await readJsonBodyWithLimit(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
     return NextResponse.json(
-      {
-        error: "Request payload exceeds maximum allowed size (32 KB).",
-        code: "PAYLOAD_TOO_LARGE",
-      },
-      { status: 413, headers: rlHeaders }
+      { error: bodyResult.error, code: bodyResult.code },
+      { status: bodyResult.status, headers: rlHeaders }
     );
   }
 
-  let rawBodyText: string;
-  try {
-    rawBodyText = await request.text();
-  } catch {
-    return NextResponse.json(
-      { error: "Unable to read request body.", code: "INVALID_BODY" },
-      { status: 400, headers: rlHeaders }
-    );
-  }
-
-  if (Buffer.byteLength(rawBodyText, "utf8") > MAX_BODY_BYTES) {
-    return NextResponse.json(
-      {
-        error: "Request payload exceeds maximum allowed size (32 KB).",
-        code: "PAYLOAD_TOO_LARGE",
-      },
-      { status: 413, headers: rlHeaders }
-    );
-  }
-
-  let body: unknown;
-  try {
-    body = JSON.parse(rawBodyText);
-  } catch {
-    return NextResponse.json(
-      { error: "Malformed JSON request body.", code: "INVALID_JSON" },
-      { status: 400, headers: rlHeaders }
-    );
-  }
-
-  const parsed = assistantRequestSchema.safeParse(body);
+  const parsed = assistantRequestSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json(
       {
@@ -86,16 +68,32 @@ export async function POST(request: Request) {
     );
   }
 
-  const isSignatureValid = verifyReportContextSignature(
-    parsed.data.report,
-    parsed.data.integrityToken
-  );
+  let isSignatureValid = false;
+  try {
+    isSignatureValid = verifyReportContextSignature(
+      parsed.data.report,
+      parsed.data.integrityToken
+    );
+  } catch (err) {
+    if (err instanceof SigningConfigurationError) {
+      console.error("[SCAM_SHIELD_CONFIG_ERROR] Missing or weak signing secret");
+      return NextResponse.json(
+        {
+          error:
+            "Server security configuration is incomplete. Unable to verify report integrity.",
+          code: "SERVICE_MISCONFIGURED",
+        },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    throw err;
+  }
 
   if (!isSignatureValid) {
     return NextResponse.json(
       {
         error:
-          "Report integrity verification failed. Please re-run the scan to generate a server-signed report before using the assistant.",
+          "Report integrity verification failed or token expired. Please re-run the scan before using the assistant.",
         code: "INVALID_REPORT_SIGNATURE",
       },
       { status: 403, headers: rlHeaders }

@@ -164,7 +164,7 @@ describe("Phase 1–3 Audit: Consistency, Security, Trust Boundary, Corpus & Adv
       const analyzeRes = await analyzePost(analyzeReq);
       expect(analyzeRes.status).toBe(200);
       const { report } = await analyzeRes.json();
-      expect(report.integrityToken).toMatch(/^[a-f0-9]{64}$/);
+      expect(report.integrityToken).toMatch(/^v1\.\d+\.[a-f0-9]{64}$/);
 
       // Valid signed request
       const validAssistReq = new Request("http://localhost/api/assistant", {

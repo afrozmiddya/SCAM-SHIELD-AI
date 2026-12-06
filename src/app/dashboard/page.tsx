@@ -38,7 +38,11 @@ interface HealthPayload {
     geminiDetail: string;
     geminiModel: string | null;
     safeBrowsingConfigured: boolean;
-    rateLimitingMode: "upstash-redis" | "memory-per-instance";
+    rateLimitingMode:
+      | "upstash-redis"
+      | "memory-dev-only"
+      | "memory-emergency-fallback"
+      | "unavailable-fail-closed";
   };
 }
 
@@ -198,7 +202,15 @@ export default function DashboardPage() {
               }`}
             >
               {health
-                ? `${health.capabilities.safeBrowsingConfigured ? "SB Configured" : "SB Unset"} · ${health.capabilities.rateLimitingMode === "upstash-redis" ? "Redis RL" : "Memory RL"}`
+                ? `${health.capabilities.safeBrowsingConfigured ? "SB Configured" : "SB Unset"} · ${
+                    health.capabilities.rateLimitingMode === "upstash-redis"
+                      ? "Redis RL"
+                      : health.capabilities.rateLimitingMode === "unavailable-fail-closed"
+                        ? "Fail-Closed"
+                        : health.capabilities.rateLimitingMode === "memory-emergency-fallback"
+                          ? "Emergency Mem RL"
+                          : "Dev Mem RL"
+                  }`
                 : "Checking..."}
             </p>
           </div>

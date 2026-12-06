@@ -5,11 +5,13 @@ import {
   MalformedInputError,
   runDeterministicAnalysis,
 } from "@/lib/detectors/engine";
+import { readJsonBodyWithLimit } from "@/lib/security/body-limit";
 import {
   buildRateLimitHeaders,
   checkRateLimit,
   getClientIp,
 } from "@/lib/security/rate-limit";
+import { SigningConfigurationError } from "@/lib/security/report-signature";
 import { analysisRequestSchema } from "@/lib/validation/schemas";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -26,6 +28,17 @@ export async function POST(request: Request) {
   );
   const rlHeaders = buildRateLimitHeaders(rl);
 
+  if (rl.unavailable) {
+    return NextResponse.json(
+      {
+        error:
+          "Distributed rate-limiting service is currently unavailable. Please retry shortly.",
+        code: "RATE_LIMITER_UNAVAILABLE",
+      },
+      { status: 503, headers: rlHeaders }
+    );
+  }
+
   if (!rl.allowed) {
     return NextResponse.json(
       {
@@ -36,51 +49,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_BODY_BYTES) {
+  const bodyResult = await readJsonBodyWithLimit(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
     return NextResponse.json(
-      {
-        error: "Request payload exceeds maximum allowed size (64 KB).",
-        code: "PAYLOAD_TOO_LARGE",
-      },
-      { status: 413, headers: rlHeaders }
+      { error: bodyResult.error, code: bodyResult.code },
+      { status: bodyResult.status, headers: rlHeaders }
     );
   }
 
-  let rawBodyText: string;
-  try {
-    rawBodyText = await request.text();
-  } catch {
-    return NextResponse.json(
-      { error: "Unable to read request body.", code: "INVALID_BODY" },
-      { status: 400, headers: rlHeaders }
-    );
-  }
-
-  if (Buffer.byteLength(rawBodyText, "utf8") > MAX_BODY_BYTES) {
-    return NextResponse.json(
-      {
-        error: "Request payload exceeds maximum allowed size (64 KB).",
-        code: "PAYLOAD_TOO_LARGE",
-      },
-      { status: 413, headers: rlHeaders }
-    );
-  }
-
-  let body: unknown;
-  try {
-    body = JSON.parse(rawBodyText);
-  } catch {
-    return NextResponse.json(
-      {
-        error: "Malformed JSON request body.",
-        code: "INVALID_JSON",
-      },
-      { status: 400, headers: rlHeaders }
-    );
-  }
-
-  const parsed = analysisRequestSchema.safeParse(body);
+  const parsed = analysisRequestSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json(
       {
@@ -106,11 +83,20 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof MalformedInputError) {
       return NextResponse.json(
-        {
-          error: err.message,
-          code: "MALFORMED_INPUT",
-        },
+        { error: err.message, code: "MALFORMED_INPUT" },
         { status: 400, headers: rlHeaders }
+      );
+    }
+
+    if (err instanceof SigningConfigurationError) {
+      console.error("[SCAM_SHIELD_CONFIG_ERROR] Missing or weak signing secret");
+      return NextResponse.json(
+        {
+          error:
+            "Server security configuration is incomplete. Unable to issue signed investigation report.",
+          code: "SERVICE_MISCONFIGURED",
+        },
+        { status: 503, headers: rlHeaders }
       );
     }
 
