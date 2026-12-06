@@ -43,8 +43,8 @@ Copy `.env.example` to `.env.local` for local development or configure in Vercel
 # Required for Gemini AI Threat Investigation & Follow-up Assistant
 GEMINI_API_KEY=
 
-# Optional: Override default Gemini model (defaults to gemini-2.5-flash)
-GEMINI_MODEL=gemini-2.5-flash
+# Optional: Override default Gemini model (defaults to gemini-3.5-flash-lite)
+GEMINI_MODEL=gemini-3.5-flash-lite
 
 # Optional: Google Safe Browsing Lookup API v4 key
 GOOGLE_SAFE_BROWSING_API_KEY=

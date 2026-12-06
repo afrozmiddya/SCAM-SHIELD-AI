@@ -24,7 +24,20 @@ import {
 } from "./prompts";
 import type { z } from "zod";
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+
+function formatSanitizedAiError(err: unknown): string {
+  if (err && typeof err === "object") {
+    const maybeStatus = (err as { status?: unknown }).status;
+    const maybeName = (err as { name?: unknown }).name;
+    const nameStr = typeof maybeName === "string" && maybeName ? maybeName : "GeminiAPIError";
+    if (typeof maybeStatus === "number" && Number.isFinite(maybeStatus)) {
+      return `${nameStr} (HTTP ${maybeStatus})`;
+    }
+    return nameStr;
+  }
+  return "GeminiAPIError";
+}
 
 let cachedReachability: {
   checkedAt: number;
@@ -68,18 +81,24 @@ export async function checkGeminiReachability(): Promise<{
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         model
-      )}`,
+      )}:countTokens`,
       {
-        method: "GET",
-        headers: { "x-goog-api-key": apiKey },
-        signal: AbortSignal.timeout(2500),
+        method: "POST",
+        headers: {
+          "x-goog-api-key": apiKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "ping" }] }],
+        }),
+        signal: AbortSignal.timeout(3000),
       }
     );
 
     const reachable = res.ok;
     const detail = reachable
-      ? `Gemini model endpoint (${model}) responded with HTTP ${res.status}.`
-      : `Gemini endpoint returned HTTP ${res.status}.`;
+      ? `Gemini model (${model}) passed countTokens probe (HTTP ${res.status}).`
+      : `Gemini model (${model}) probe returned HTTP ${res.status}.`;
     cachedReachability = { checkedAt: now, reachable, detail };
 
     return {
@@ -414,8 +433,7 @@ export async function generateThreatReport(
       aiModel: model,
     });
   } catch (err) {
-    const reason =
-      err instanceof Error ? err.name || "GeminiAPIError" : "GeminiAPIError";
+    const reason = formatSanitizedAiError(err);
     return buildFallbackReport(id, payload, deterministic, reason);
   }
 }
@@ -489,8 +507,7 @@ ${sanitizedQuestion}
       model,
     };
   } catch (err) {
-    const reason =
-      err instanceof Error ? err.name || "GeminiAPIError" : "GeminiAPIError";
+    const reason = formatSanitizedAiError(err);
     return {
       mode: "fallback",
       model: null,

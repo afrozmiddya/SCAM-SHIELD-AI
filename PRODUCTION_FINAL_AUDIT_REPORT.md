@@ -1,135 +1,157 @@
-# SCAM SHIELD AI — Complete Production Audit & Verification Report
+# SCAM SHIELD AI — Full Engineering & Production Audit Report
 
+**Audit Timestamp:** 2026-12-06T12:41:00+05:30  
+**Tested Git Commit:** `6e200d8` (branch `main`, plus local uncommitted security-header fix in `next.config.ts` and regression test in `src/__tests__/round2-1-remediation.test.ts`)  
 **Production URL:** `https://scam-shield-ai-ruby-three.vercel.app/`  
-**Repository:** `https://github.com/afrozmiddya/SCAM-SHIELD-AI`  
-**Audit Date:** December 6, 2026  
+**Repository:** `https://github.com/afrozmiddya/SCAM-SHIELD-AI`
+
+**Status Legend:**
+- `PASS` — verified with evidence.
+- `FAIL` — reproduced failure.
+- `BLOCKED` — could not verify due to external dependency or environment block.
+- `NOT TESTED` — not executed.
+- `RISK` — working but has a meaningful weakness.
 
 ---
 
 ## 1. Executive Summary
 
-An end-to-end production audit was executed against `https://scam-shield-ai-ruby-three.vercel.app/` across health/configuration, Gemini AI synthesis, URL extraction and Safe Browsing, HMAC report signing and assistant verification, Upstash Redis rate limiting and HTTP security, all 7 UI pages (desktop & mobile), and local regression tests.
+A full engineering, security, static-quality, and live production audit was conducted on SCAM SHIELD AI.
 
-**Key Findings:**
-- **Distributed Rate Limiting (Upstash Redis), Report Signing (`v1.<iatMs>.<hmacHex>`), Tampered Context Rejection (`HTTP 403`), Body Size Limits (`HTTP 413`), Strict Content-Type (`HTTP 415`), and all 7 UI Pages** are **working in production**.
-- **CRITICAL BLOCKER 1 — Gemini AI is Failing in Production (`ApiError` / `HTTP 400`):** Every `/api/analyze` and `/api/assistant` call on production is falling back to `heuristic-fallback` / `fallback` mode. Direct verification of the configured key against `generativelanguage.googleapis.com` returned **`400 INVALID_ARGUMENT (API_KEY_INVALID)`**.
-- **MEDIUM BUG — Bare-Domain & `www.` URL Extraction Gap:** `extractIndicatorsFromText()` in `src/lib/detectors/message.ts` only matched `https?://...` and 8 hardcoded shorteners, causing `"Dear Afroz your financial well-being is in jeopardy. Legal alert is active. Follow The Link u3.mnge.co/vURq9p"` on production to return `score=0, Low, urls=, domains=`. **Fixed locally** with regression tests added (not yet deployed to Vercel).
-- **DEPLOYMENT LAG:** Live `/api/health?probe=liveness` and `/api/health` on Vercel both returned `HTTP 200` with `status: "degraded"` and lacked Round 2.1's `probe: "liveness"` / `HTTP 503` readiness behavior, confirming Vercel is running an earlier build prior to Round 2.1 & 2.2 local fixes.
+- **Deployment Sync:** Vercel is now serving commit `6e200d8` (verified via `/api/health?probe=liveness` returning `{"status":"alive","probe":"liveness"}`, `/api/health` returning `HTTP 503` readiness `degraded`, and `u3.mnge.co/vURq9p` extracting `u3.mnge.co` on `/api/analyze`).
+- **CRITICAL BLOCKER (`FAIL`) — Gemini AI Unavailable (`HTTP 403 PERMISSION_DENIED`):** Every live `/api/analyze` and `/api/assistant` call on production falls back to deterministic `heuristic-fallback` / `fallback` mode (`aiError: "ApiError"`). Direct probe of `generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash` with the configured key returned **`403 PERMISSION_DENIED` (`ACCESS_DENIED`)** — the Generative Language API is not enabled or is restricted for that key/project.
+- **Security Header Gap Found & Fixed Locally (`RISK` in production until deployed):** Live production responses lacked `X-Frame-Options` and `X-Content-Type-Options` headers. Added `headers()` in `next.config.ts` locally with regression test coverage (pending push/deploy).
+- **Dependency Advisory (`RISK`):** `npm audit --omit=dev` flagged 1 high-severity advisory in `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`, memory exhaustion on oversized collections), mitigated by strict `64 KB` / `32 KB` streaming body limits and `.max()` schema bounds.
 
-**Final Evaluation 1 Decision:** **`NO-GO`** (Gemini AI is non-functional due to `API_KEY_INVALID`, and local Round 2.1 + URL-extraction fixes are not yet deployed to Vercel).
+**Final Recommendation:** **`NO-GO`** for hackathon/Evaluation 1 live approval until `GEMINI_API_KEY` is fixed (`generativelanguage.googleapis.com` enabled / fresh Google AI Studio key) and live `gemini-hybrid` mode is verified on Vercel.
 
 ---
 
-## 2. Production Environment Status (`GET /api/health`)
+## 2. Environment & Deployment Details
 
-Tested directly against `https://scam-shield-ai-ruby-three.vercel.app`:
+- **Production Runtime:** Vercel (`trustedProxyPlatform: "vercel"`, `environment: "production"`).
+- **Required Env Vars (Presence & Validity Only — Values Redacted):**
+  - `GEMINI_API_KEY`: `PASS` (present) — **API Authorization:** `FAIL` (`HTTP 403 PERMISSION_DENIED`)
+  - `GEMINI_MODEL`: `PASS` (`gemini-2.5-flash`)
+  - `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`: `PASS` (present, reachable)
+  - `REPORT_SIGNING_SECRET`: `PASS` (present, `>= 32` chars, `reportSigningValid: true`)
+  - `GOOGLE_SAFE_BROWSING_API_KEY`: `NOT CONFIGURED` (optional; skipped lookups disclosed honestly)
 
-| Endpoint | HTTP Status | Observed Response Summary |
+---
+
+## 3. Commands Executed & Exact Results
+
+| Command | Exit Code | Result / Evidence |
 | :--- | :---: | :--- |
-| `GET /api/health?probe=liveness` | `200` | `status: "degraded"`, `environment: "production"` (Round 2 build; lacks Round 2.1 `probe: "liveness"` handler) |
-| `GET /api/health` | `200` | `status: "degraded"`, `geminiConfigured: true`, `geminiReachable: "unreachable"`, `geminiDetail: "Gemini endpoint returned HTTP 400."`, `geminiModel: "gemini-2.5-flash"`, `redisConfigured: true`, `redisReachable: "reachable"`, `rateLimitingMode: "upstash-redis"`, `reportSigningValid: true`, `safeBrowsingConfigured: false`, `productionConfigValid: true` |
-
-**Diagnosis:** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `REPORT_SIGNING_SECRET`, and `GEMINI_MODEL` (`gemini-2.5-flash`) are configured and valid on Vercel. `GOOGLE_SAFE_BROWSING_API_KEY` is unset (optional). `status` is `"degraded"` solely because Gemini returned `HTTP 400`.
-
----
-
-## 3. Gemini AI Integration Results (Phase 2)
-
-Tested live via `POST https://scam-shield-ai-ruby-three.vercel.app/api/analyze`:
-
-| Test Case | HTTP | Gemini Invoked? | AI Succeeded? | Mode | Score / Class | Confidence | Error |
-| :--- | :---: | :---: | :---: | :--- | :--- | :--- | :--- |
-| Phishing SMS | `200` | Yes | **No** | `heuristic-fallback` | `71 / High` | `High` | `ApiError` |
-| Benign Everyday Message | `200` | Yes | **No** | `heuristic-fallback` | `0 / Low` | `Low` | `ApiError` |
-| Fake Job Offer | `200` | Yes | **No** | `heuristic-fallback` | `54 / High` | `Medium` | `ApiError` |
-| Investment Scam | `200` | Yes | **No** | `heuristic-fallback` | `26 / Medium` | `Medium` | `ApiError` |
-| Bank Impersonation & OTP | `200` | Yes | **No** | `heuristic-fallback` | `75 / Critical` | `High` | `ApiError` |
-| Suspicious Email (BEC + `.pdf.exe`) | `200` | Yes | **No** | `heuristic-fallback` | `100 / Critical` | `High` | `ApiError` |
-| Ambiguous Message (`"Call me back"`) | `200` | Yes | **No** | `heuristic-fallback` | `0 / Insufficient evidence` | `Low` | `ApiError` |
-
-**Root Cause of `ApiError`:**  
-Probing `GET https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash` with the configured `GEMINI_API_KEY` returned:
-- `HTTP 400` · `status: "INVALID_ARGUMENT"` · `reason: "API_KEY_INVALID"` · `"API key not valid. Please pass a valid API key."`
-- Confirmed **not** a model, schema, timeout, or billing issue—the API key itself is invalid and must be replaced in Google AI Studio and Vercel Environment Variables.
+| `git status --short` / `git log -n 3 --oneline` | `0` | Clean tree on `main` at `6e200d8` prior to local `next.config.ts` security-header fix |
+| `npx vitest run` | `0` | `4` test files, `41 / 41` tests passed |
+| `npx tsc --noEmit` | `0` | `0` TypeScript errors |
+| `npm run build` | `0` | `Next.js 16.5.0` Turbopack compiled cleanly (12 routes) |
+| `npm audit --omit=dev` (outside sandbox) | `1` | `1` high-severity advisory: `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`) |
+| `Select-String` static scan (`dangerouslySetInnerHTML`, `as any`, `TODO`, `console.log`) | `0` | `0` matches across `src/**/*.ts` and `src/**/*.tsx` |
+| ESLint (`eslint`) | `N/A` | `NOT TESTED` — ESLint is not configured (`package.json` `"lint"` runs `tsc --noEmit`) |
 
 ---
 
-## 4. URL Extraction & Safe Browsing Results (Phase 3)
+## 4. Test Cases & Verification Matrix
 
-Tested live via `POST https://scam-shield-ai-ruby-three.vercel.app/api/analyze`:
+### A. Production Health & External Integrations
+| Check | Status | Evidence |
+| :--- | :---: | :--- |
+| `GET /api/health?probe=liveness` | `PASS` | `HTTP 200` `{"status":"alive","probe":"liveness"}` |
+| `GET /api/health` (readiness) | `PASS` (honest) | `HTTP 503` `{"status":"degraded","ready":false,"geminiReachable":"unreachable","geminiDetail":"Gemini endpoint returned HTTP 403.","redisReachable":"reachable"}` |
+| Gemini AI Live Synthesis (`gemini-hybrid`) | `FAIL` | `403 PERMISSION_DENIED` (`ACCESS_DENIED` on `generativelanguage.googleapis.com`); all live scans fell back to `heuristic-fallback` |
+| Upstash Redis Distributed Rate Limiting | `PASS` | `X-RateLimit-Store: upstash-redis`, live `X-RateLimit-Remaining` decrement (`19 -> 13`), `redisReachable: "reachable"` |
+| Google Safe Browsing API | `NOT TESTED` | Optional `GOOGLE_SAFE_BROWSING_API_KEY` unset; skipped state clearly disclosed in report limitations |
 
-| Input | HTTP | Score / Class | Extracted URLs | Extracted Domains |
-| :--- | :---: | :--- | :--- | :--- |
-| `https://example.com` | `200` | `0 / Low` | `https://example.com/` | `example.com` |
-| `http://example.com` | `200` | `14 / Low` | `http://example.com/` | `example.com` |
-| `www.example.com` | `200` | `0 / Low` | `https://www.example.com/` | `www.example.com` |
-| `example.com` | `200` | `0 / Low` | `https://example.com/` | `example.com` |
-| `https://bit.ly/3xTestPhish` | `200` | `22 / Low` | `https://bit.ly/3xTestPhish` | `bit.ly` |
-| `"not a valid url"` | `400` | — | — | `MALFORMED_INPUT` |
-| `"Check https://example.com and bit.ly/abc123 or www.test-site.org/login"` | `200` | `12 / Low` | `https://example.com, bit.ly/abc123` *(missed `www.test-site.org/login`)* | `example.com, bit.ly` |
-| `"Dear Afroz your financial well-being is in jeopardy. Legal alert is active. Follow The Link u3.mnge.co/vURq9p"` | `200` | **`0 / Low`** | **(none)** | **(none)** |
+### B. Functional, URL Extraction & Signing Tests (Production + Local)
+| Check | Status | Evidence |
+| :--- | :---: | :--- |
+| Bare-domain & `www.` URL extraction (`u3.mnge.co/vURq9p`) | `PASS` | Production returned `urls=u3.mnge.co/vURq9p`, `domains=u3.mnge.co`, `score=20`; local unit test passes |
+| Phishing SMS, Bank OTP, Fake Job, Investment, Suspicious Email | `PASS` (heuristic) | Triggered `Medium`/`High`/`Critical` accurately; `BLOCKED` for `gemini-hybrid` verification due to Gemini `403` |
+| Benign & Ambiguous (`"Call me back"`) | `PASS` | Classified `Low` (`0`) and `Insufficient evidence` (`0`) respectively |
+| Report Signing (`v1.<iatMs>.<64-hex>`) & Tamper Rejection | `PASS` | Signed report accepted by `/api/assistant` (`HTTP 200`, `mode: "fallback"`); tampered `riskScore` rejected with **`HTTP 403`** |
+| Body Size (`70 KB`) & Strict `Content-Type` (`text/plain`) | `PASS` | Production returned `HTTP 413` and `HTTP 415` respectively |
+| Malformed URL (`"not a valid url"`) | `PASS` | Production returned `HTTP 400` (`MALFORMED_INPUT`) |
+| Secret Leakage Check | `PASS` | Zero secrets in `/api/health`, API responses, or logs |
+| Rate-Limit `429` Burst Exhaustion on Production | `NOT TESTED` | Avoided high-volume load against production per audit rules; verified in Vitest (`corpus-and-adversarial.test.ts` & `round2-security-and-eval.test.ts`) |
 
-- **Root Cause for `u3.mnge.co/vURq9p` Failure:** `extractIndicatorsFromText()` in `src/lib/detectors/message.ts` only matched `https?://...` and 8 hardcoded shorteners (`bit.ly`, `tinyurl.com`, `t.co`, `goo.gl`, `cutt.ly`, `rb.gy`, `wa.me`, `t.me`), missing bare `domain.tld/path` and `www.` links. Additionally, `"legal alert"` / `"in jeopardy"` were not covered in `msg-fear-suspension`.
-- **Safe Browsing & SSRF:** Skipped lookups are clearly disclosed in `verificationLimitations` (`GOOGLE_SAFE_BROWSING_API_KEY is not configured`). Arbitrary user URLs are never fetched by the server.
-
----
-
-## 5. Report Signing & Assistant Results (Phase 4)
-
-- **Signed Report Generation:** Production `/api/analyze` returned `integrityToken: v1.<iatMs>.<64-hex>`.
-- **Signed `/api/assistant` Follow-Up:** Returned **`HTTP 200`** with `mode: "fallback"`, `err: "ApiError"` (accepted valid signature; AI synthesis failed due to invalid Gemini key).
-- **Tampered Report Rejection:** Modifying `riskScore` to `0` while keeping the original `integrityToken` returned **`HTTP 403`** (`INVALID_REPORT_SIGNATURE`).
-
----
-
-## 6. Redis Rate Limiting & Security Audit (Phase 5)
-
-- **Upstash Redis Connectivity:** `X-RateLimit-Store: upstash-redis` and `X-RateLimit-Remaining` decremented accurately across live requests (`19 -> 18 -> 17 -> 16 -> 15 -> 14 -> 13`).
-- **Content-Type Validation:** `Content-Type: text/plain` returned **`HTTP 415`**.
-- **Body Size Limit:** `70 KB` payload returned **`HTTP 413`**.
-- **Secret Protection:** Zero API keys, Redis tokens, or signing secrets appeared in `/api/health`, API error responses, or browser output.
+### C. Live Browser QA (All 7 Routes)
+| Route / Flow | Status | Evidence |
+| :--- | :---: | :--- |
+| `/`, `/dashboard`, `/analyze`, `/report`, `/history`, `/protection`, `/methodology` | `PASS` | All 7 routes loaded (`HTTP 200`), `0` console errors, `0` uncaught page errors |
+| Workspace Scan → Report → Copy/Export → History → Dashboard | `PASS` | `Fake Banking KYC SMS` produced `inv_3eb2a8f7-462` (`Critical 100/100`), persisted in `localStorage`, exported JSON/MD, updated `/dashboard` |
+| Mobile Responsiveness (`375x812`) | `PASS` | Mobile drawer functional; `0` horizontal overflow on `/` and `/analyze` |
 
 ---
 
-## 7. Complete Application QA Results (Phase 6 — Live Browser)
+## 5. Confirmed Bugs, Root Causes & Files Changed
 
-Verified via headless browser on `https://scam-shield-ai-ruby-three.vercel.app/`:
-- **All 7 Pages Loaded (`HTTP 200`, `0` console errors, `0` uncaught page errors):** `/`, `/dashboard`, `/analyze`, `/report`, `/history`, `/protection`, `/methodology`.
-- **End-to-End Workspace Flow (`/analyze` → `/report` → `/history` → `/dashboard`):**
-  - Loaded `Fake Banking KYC SMS`, submitted scan (`inv_3eb2a8f7-462`, `Critical 100/100`, `Heuristic Fallback Mode`).
-  - `Copy Report` toggled to `Copied Markdown`; `Export JSON` and `Export Markdown` downloaded valid files.
-  - `/history` persisted `inv_3eb2a8f7-462` in `localStorage`.
-  - `/dashboard` updated live metrics (`Total Investigations: 1`, `Mean Risk Score: 100/100`) and displayed `Gemini AI Synthesis: Configured (Unreachable — Fallback)` and `Safe Browsing & Rate Limit: SB Unset · Redis RL`.
-- **Mobile Responsiveness (`375x812`):** Mobile drawer opened cleanly with all 6 nav links; zero horizontal overflow on `/` and `/analyze`.
-
----
-
-## 8. Bugs Discovered, Root Causes & Local Fixes Implemented
-
-| Severity | Issue | Root Cause | Local Fix Status |
+| Severity | Issue | Root Cause | Status & File |
 | :--- | :--- | :--- | :--- |
-| **CRITICAL** | Gemini AI fails in production (`ApiError` / `HTTP 400`) | `GEMINI_API_KEY` is invalid (`API_KEY_INVALID`) | **Manual Vercel/env fix required** |
-| **MEDIUM** | Bare domains (`u3.mnge.co/vURq9p`) & `www.` links not extracted from SMS | Hardcoded 8-shortener regex in `src/lib/detectors/message.ts` | **Fixed locally** + regression test added (pending deploy) |
-| **MEDIUM** | Live deployment lacks Round 2.1 `probe=liveness`, `HTTP 503` readiness, strict `Content-Type`, and pipeline validation | Vercel is serving an earlier commit | **Fixed locally** (pending push & deploy) |
+| **CRITICAL** | Gemini API fails (`HTTP 403`) | `GEMINI_API_KEY` lacks permission for `generativelanguage.googleapis.com` (`ACCESS_DENIED`) | **Open — User Vercel/Google AI Studio action required** |
+| **MEDIUM** | Missing HTTP security headers (`X-Frame-Options`, `X-Content-Type-Options`, etc.) | `next.config.ts` omitted `headers()` configuration | **Fixed locally** in `next.config.ts` + test in `src/__tests__/round2-1-remediation.test.ts` (pending deploy) |
+| **LOW/RISK** | `zod < 4.6.6` advisory (`GHSA-mrhx-c7xc-m3w5`) | Using `zod@^3.24.2`; upgrading to `zod@4` is breaking | **Mitigated** by 64KB/32KB streaming body limits + `.max()` bounds |
+| **LOW/RISK** | No ESLint configured | `"lint"` script runs `tsc --noEmit` only | **Documented** |
 
 ---
 
-## 9. Local Regression & Synthetic Benchmark Results (Phase 7)
+## 6. Synthetic Benchmark Results & Limitations
 
-- **Vitest Suite (`npx vitest run`)**: **4 / 4 test files, 40 / 40 tests passed** (`EXIT_VITEST=0`) after final fix.
-- **TypeScript (`npx tsc --noEmit`)**: **0 errors** (`EXIT_TSC=0`).
-- **Production Build (`npm run build`)**: **Exit `0`** (`Next.js 16.5.0` Turbopack, 12 routes).
-- **Synthetic Benchmark (230 Unique Templates, Layer 1 Deterministic — NOT real-world validation):**
-  - `TP: 76` | `FN: 24` | `TN: 100` | `FP: 0`
-  - **Precision:** `1.0000` | **Recall:** `0.7600` | **F1:** `0.8636` | **Accuracy:** `0.8800`
-  - **Ambiguous (`Insufficient evidence`):** `30 / 30`
+*(Synthetic deterministic Layer 1 benchmark — NOT real-world validation data)*
+- **Dataset:** `230` unique examples (`100` scam, `100` benign, `30` ambiguous; `230` unique `templateId`s)
+- **Metrics:** `TP: 76`, `FN: 24`, `TN: 100`, `FP: 0` | **Precision:** `1.0000` | **Recall:** `0.7600` | **F1:** `0.8636` | **Accuracy:** `0.8800` | **Ambiguous (`Insufficient evidence`):** `30 / 30`
+- **Limitation:** Subtle single-cue scams (`24` FN) rely on Layer 2 Gemini AI semantic reasoning, which is currently blocked in production by the `403` API key issue.
 
 ---
 
-## 10. Remaining Manual Requirements & Final Recommendation
+## 7. Evaluation-Readiness Assessment & Final Decision
 
-1. **Replace `GEMINI_API_KEY`:** Generate a valid Gemini API key in Google AI Studio and update `GEMINI_API_KEY` in Vercel Project Settings (and local `.env`).
-2. **Optional:** Add `GOOGLE_SAFE_BROWSING_API_KEY` in Vercel if live Safe Browsing lookups are desired.
-3. **Deploy Local Fixes:** With your permission, commit and push the Round 2.1 + URL-extraction fixes to GitHub so Vercel builds the latest code, then re-verify `/api/health` (`HTTP 200`, `status: "operational"`) and `gemini-hybrid` mode on `/api/analyze`.
+- **Strongest Dimensions:** Security architecture (Zero-SSRF, fail-closed Upstash Redis, streaming body limits, HMAC signed report context, strict Zod schemas), explainability (`Observed` vs. `Inferred`, explicit verification limitations), and UI polish across all 7 routes.
+- **Weakest Dimension:** **Live AI Integration** — because Gemini returns `HTTP 403`, judges testing the live URL right now only see `heuristic-fallback` mode instead of live Gemini synthesis and interactive AI Assistant responses.
+- **Final Decision:** **`NO-GO`** until:
+  1. A working Google AI Studio `GEMINI_API_KEY` (with `generativelanguage.googleapis.com` enabled) is set in Vercel Environment Variables.
+  2. Local `next.config.ts` security headers are pushed/deployed (with your authorization).
+  3. `GET /api/health` returns `HTTP 200` (`status: "operational"`, `geminiReachable: "reachable"`) and `POST /api/analyze` returns `analysisMode: "gemini-hybrid"`.
 
-**Final Evaluation 1 Recommendation:** **`NO-GO`** until a valid `GEMINI_API_KEY` is configured on Vercel, the local fixes are deployed, and `gemini-hybrid` AI synthesis is verified live in production.
+
+---
+
+## 8. Gemini Recovery & Release Verification (2026-12-06T12:52:30+05:30)
+
+### A. Gemini Root Cause Diagnosis
+- **Initial `403 PERMISSION_DENIED`:** Resolved after user updated API/project permissions; `GET /v1beta/models?pageSize=5` and `GET /v1beta/models/gemini-2.5-flash` now return `HTTP 200`.
+- **True Root Cause of Live `ApiError` (`gemini-hybrid` failure):** Direct `POST /v1beta/models/gemini-2.5-flash:generateContent` returned **`HTTP 404 NOT_FOUND`**:
+  > `"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements."`
+- **Why `/api/health` gave a false-positive `reachable`:** `checkGeminiReachability()` previously called `GET /v1beta/models/${model}`, which returned `HTTP 200` metadata even when `generateContent` was disabled (`404`).
+
+### B. Code Fixes Implemented Locally (Pending Push & Deploy)
+1. **`src/lib/ai/gemini.ts`:**
+   - Updated `DEFAULT_MODEL` from `"gemini-2.5-flash"` to `"gemini-3.5-flash-lite"`.
+   - Upgraded `checkGeminiReachability()` to probe `POST /v1beta/models/${model}:countTokens` (zero generation tokens; verified `gemini-2.5-flash` returns `HTTP 404` while `gemini-3.5-flash-lite` returns `HTTP 200`).
+   - Added `formatSanitizedAiError(err)` to surface HTTP status codes (e.g., `ApiError (HTTP 404)`) without leaking keys.
+2. **`.env.example` & `README.md`:** Updated `GEMINI_MODEL=gemini-3.5-flash-lite`.
+3. **`next.config.ts` & `src/__tests__/round2-1-remediation.test.ts`:** Configured `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `X-DNS-Prefetch-Control: off` across `/:path*` with unit test verification.
+
+### C. Live Verification Results
+- **Local Live Gemini (`gemini-3.5-flash-lite`) Verification:**
+  - `checkGeminiReachability()` → `PASS` (`reachable: "reachable"`, `countTokens` HTTP `200`)
+  - Phishing SMS (`generateThreatReport`) → `PASS` (`mode: "gemini-hybrid"`, `model: "gemini-3.5-flash-lite"`, `score: 95`, `class: "Critical"`, `conf: "High"`)
+  - Benign Message (`generateThreatReport`) → `PASS` (`mode: "gemini-hybrid"`, `model: "gemini-3.5-flash-lite"`, `score: 0`, `class: "Low"`, `conf: "Medium"`)
+  - Assistant (`runAssistantFollowUp`) → `PASS` (`mode: "gemini"`, `model: "gemini-3.5-flash-lite"`, `answerLen: 1447`)
+- **Deployed Production (`https://scam-shield-ai-ruby-three.vercel.app/`, commit `6e200d8`):**
+  - `GET /api/health` → `HTTP 200` (`status: "operational"`), **but** still using `gemini-2.5-flash`
+  - `POST /api/analyze` (phishing & benign) → `FAIL` (`mode: "heuristic-fallback"`, `aiErr: "ApiError"`)
+  - `POST /api/assistant` (signed) → `FAIL` (`mode: "fallback"`, `err: "ApiError"`)
+  - Security headers (`X-Frame-Options`, `X-Content-Type-Options`) → `FAIL` (absent on live site until `next.config.ts` is deployed)
+
+### D. Zod Dependency Advisory (`GHSA-mrhx-c7xc-m3w5`)
+- **Installed Version & Path:** `scam-shield-ai@1.0.0 -> zod@3.25.76` (direct dependency `"zod": "^3.24.2"`).
+- **Patched Version:** `zod >= 4.6.6` (`latest: 4.6.7`), which is a **major breaking upgrade** (`v3 -> v4`).
+- **Risk & Mitigation:** Major upgrade deferred to avoid breaking schema APIs without dedicated migration testing; risk is mitigated by streaming `64 KB` / `32 KB` body limits (`body-limit.ts`) and explicit `.max()` bounds on all Zod arrays and strings.
+
+### E. Final Regression & GO / NO-GO Decision
+- `npx vitest run` → **Exit `0`** (`4` test files, `41 / 41` tests passed)
+- `npx tsc --noEmit` → **Exit `0`** (`0` errors)
+- `npm run build` → **Exit `0`** (`Next.js 16.5.0` Turbopack, 12 routes)
+- **Final Evaluation 1 Decision:** **`NO-GO`** — Live production on `https://scam-shield-ai-ruby-three.vercel.app/` is still falling back to `heuristic-fallback` on `gemini-2.5-flash` and missing security headers. **Action Required:** Authorize pushing the local changes (`gemini-3.5-flash-lite`, `:countTokens` health probe, `next.config.ts` security headers) and set `GEMINI_MODEL=gemini-3.5-flash-lite` in Vercel Environment Variables, then re-verify `gemini-hybrid` live.

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isStrictJsonContentType } from "@/lib/security/body-limit";
 import { runDeterministicAnalysis } from "@/lib/detectors/engine";
 import { extractIndicatorsFromText } from "@/lib/detectors/message";
+import nextConfig from "../../next.config";
 import {
   checkRateLimit,
   parseAndValidateRedisPipeline,
@@ -256,6 +257,19 @@ describe("Round 2.1 Independent Review Remediation Suite", () => {
       });
       expect(res.extractedIndicators.domains).toContain("u3.mnge.co");
       expect(res.baselineScore).toBeGreaterThanOrEqual(20);
+    });
+  });
+
+  describe("6. Security Headers Configuration", () => {
+    it("configures standard security headers in next.config.ts", async () => {
+      const headerRules = await nextConfig.headers?.();
+      expect(headerRules).toBeDefined();
+      const allHeaders = headerRules?.[0]?.headers ?? [];
+      const keys = allHeaders.map((h) => h.key);
+      expect(keys).toContain("X-Content-Type-Options");
+      expect(keys).toContain("X-Frame-Options");
+      expect(keys).toContain("Referrer-Policy");
+      expect(keys).toContain("Permissions-Policy");
     });
   });
 });
