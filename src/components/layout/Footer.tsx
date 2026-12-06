@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Lock, ShieldCheck } from "lucide-react";
+import Image from "next/image";
+import { Lock } from "lucide-react";
 
 export function Footer() {
   return (
@@ -7,7 +8,13 @@ export function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <ShieldCheck className="h-4 w-4 text-cyan-400" />
+            <Image
+              src="/logo.png"
+              alt="SCAM SHIELD AI logo"
+              width={22}
+              height={22}
+              className="h-5 w-5 object-contain"
+            />
             <span>SCAM SHIELD AI</span>
             <span className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
               ZERO-SSRF ENGINE

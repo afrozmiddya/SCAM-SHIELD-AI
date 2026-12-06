@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title: "SCAM SHIELD AI — Threat Intelligence & Scam Investigation Platform",
   description:
     "Detect, explain, and prevent digital scams across suspicious URLs, messages, and emails with deterministic security heuristics and Gemini AI reasoning.",
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({

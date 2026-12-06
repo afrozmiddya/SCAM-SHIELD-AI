@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
@@ -10,7 +11,6 @@ import {
   History,
   Menu,
   ShieldAlert,
-  ShieldCheck,
   Terminal,
   X,
 } from "lucide-react";
@@ -36,8 +36,15 @@ export function Navbar() {
           className="flex items-center gap-2.5 group"
           onClick={() => setMobileOpen(false)}
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 text-cyan-400 transition-colors group-hover:border-cyan-400 group-hover:bg-cyan-500/20">
-            <ShieldCheck className="h-5 w-5" />
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-md transition-transform group-hover:scale-105">
+            <Image
+              src="/logo.png"
+              alt="SCAM SHIELD AI logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 object-contain"
+              priority
+            />
           </div>
           <div className="flex flex-col">
             <span className="text-sm font-bold tracking-wider text-slate-100">
